@@ -33,7 +33,7 @@ description: 小红书图文笔记与卡片生产线。触发：小红书图文�
    ```
 5. **写入手机复制板并同步**：
    - 确保每篇文案反引号标注行包含 `cardId=<卡片ID>` 与 `切片=xhs-cards/<卡片ID>/01.png`（若缺「切片」或「页数」，`upload-copy-board.mjs` 会在推送时自动补齐）。
-   - 执行一条命令同时推送文案与全部 PNG 卡片到手机复制板对应测试的「🖼️ 图片模式」：
+   - 执行一条命令（脚本内部会自动**逐张上传 PNG 并带 3 次失败重试与进度打印**，全部图片落盘后再写入文案并更新 `index.json`，支持断点续推）：
      ```bash
      COPY_BOARD_URL="https://test.mutong-xhs.top/copy-api/import" node ".agent/skills/xhs-note-operator/scripts/upload-copy-board.mjs" \
        --file <文案.md路径> \
