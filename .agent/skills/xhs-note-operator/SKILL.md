@@ -32,8 +32,22 @@ description: 小红书图文笔记与卡片生产线。触发：小红书图文�
    node .agents/skills/xhs-html/scripts/render_xhs.mjs --html <html路径> --out-dir design/mobile-copy-board/data/all-matrix/xhs-cards/<卡片ID> --strict
    ```
 5. **写入手机复制板并同步**：
-   - 将文案（含标题、正文、5 个标签、`cardId`）写入 `design/mobile-copy-board/data/all-matrix/YYYY-MM-DD_发帖文案.md` 并更新 `index.json`。
-   - 提示或执行 `scp` 上传至服务器（`<服务器IP>:/www/wwwroot/copy-board/`），供手机端 `<手机复制板URL>` 在「🖼️ 图片模式」下存图与复制。
+   - 确保每篇文案反引号标注行包含 `cardId=<卡片ID>` 与 `切片=xhs-cards/<卡片ID>/01.png`（若缺「切片」或「页数」，`upload-copy-board.mjs` 会在推送时自动补齐）。
+   - 执行一条命令同时推送文案与全部 PNG 卡片到手机复制板对应测试的「🖼️ 图片模式」：
+     ```bash
+     COPY_BOARD_URL="https://test.mutong-xhs.top/copy-api/import" node ".agent/skills/xhs-note-operator/scripts/upload-copy-board.mjs" \
+       --file <文案.md路径> \
+       --test <testId> \
+       --mode image \
+       --cards-dir "design/mobile-copy-board/data/all-matrix/xhs-cards"
+     ```
+   - **各测试 `testId` 对照表**（严禁全推到 `all-matrix`）：
+     - `all-matrix`：总测试（四测/跨测混编）
+     - `family-origin`：大女主觉醒测试
+     - `emo`：深度情绪内耗测试
+     - `destiny-lover`：命定恋人测试
+     - `city`：性格城市匹配测试
+     - `love-species`：恋爱物种分析
 
 ---
 
