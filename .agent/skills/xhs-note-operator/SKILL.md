@@ -1,0 +1,102 @@
+---
+name: xhs-note-operator
+description: 小红书图文笔记与卡片生产线。触发：小红书图文文案、发帖合规机审、3:4 图文卡片、一图一题互动图。分支：文字版（SSOT对齐+微信原声+机审闭环）/ 图片版（观点卡片流+一图一题互动流+手机复制板）。
+---
+
+# 小红书图文文案生产线 (XHS Note Operator)
+
+## 模式路由闸门 (Mode Router)
+
+若用户未指定模式，**必须先停机询问**（可顺带一起确认目标测试与产出篇数，减少往返）：
+1. **📝 文字版**：走微信原声流 + `refine-notes.js` 机审闭环（见「文字版工作流」）。
+2. **🖼️ 图片版**：支持 **观点卡片流** 与 **一图一题互动流** 双模式（可单做或混编，见「图片版工作流」）。
+
+用户已明确指定模式时，直接进入对应分支。
+
+---
+
+## 图片版工作流 (Image-Card Pipeline)
+
+> 支持 **图模式一（观点卡片流）** 与 **图模式二（一图一题互动流）**，可单选也可像文字版一样混编轮换，详细规格见 [`references/07_图片版双模式规范.md`](references/07_图片版双模式规范.md)。
+
+1. **SSOT 核对**：查阅目标测试 `docs/测试画像.md` 与 `lib/*-data.ts`，锁定真实结果名、痛点及原版题目/选项。
+2. **交互闸门定范围与模式 (Gate 1)**：未获确认不得批量生成，停机确认三项：
+   - **目标测试**：单一测试或跨测试组合（如四测混编）；
+   - **模式配比与篇数**：全走观点卡片流 / 全走一图一题互动流 / 混编（如 `1:1`），以及总篇数；
+   - **风格与页数**：观点卡片（6/7/8/9 张，按 `xhs-html` 智能匹配或指定风格）；一图一题（4~6 张，连续题号 `Q1/4` 或原题号）。
+3. **分流制作（文案 + 3:4 HTML）**：
+   - **图模式一（观点卡片流）**：调用 [`space-xhs-writer`](../../.agents/skills/space-xhs-writer/SKILL.md) 写正文 + [`space-xhs-title`](../../.agents/skills/space-xhs-title/SKILL.md) 写标题 ➔ 调用 [`xhs-html`](../../.agents/skills/xhs-html/SKILL.md) 排为 1080×1440 多页 HTML。
+   - **图模式二（一图一题互动流）**：按 [`references/07_图片版双模式规范.md`](references/07_图片版双模式规范.md) 从 `lib/*-data.ts` 抽取真实高共鸣题目与结果晒图，生成 1080×1440 题目互动 HTML（禁外链域名防 OCR 限流）及配套极简互动短文案+标题。
+4. **导出 PNG**：
+   ```bash
+   node .agents/skills/xhs-html/scripts/render_xhs.mjs --html <html路径> --out-dir design/mobile-copy-board/data/all-matrix/xhs-cards/<卡片ID> --strict
+   ```
+5. **写入手机复制板并同步**：
+   - 将文案（含标题、正文、5 个标签、`cardId`）写入 `design/mobile-copy-board/data/all-matrix/YYYY-MM-DD_发帖文案.md` 并更新 `index.json`。
+   - 提示或执行 `scp` 上传至服务器（`<服务器IP>:/www/wwwroot/copy-board/`），供手机端 `<手机复制板URL>` 在「🖼️ 图片模式」下存图与复制。
+
+---
+
+## 文字版工作流 (Text-Note Pipeline)
+
+> [!IMPORTANT]
+> **【四大操盘机制 (Leading Words)】**：
+> 1. **SSOT（单一真源）**：结果名、雷达维度与分值、金句 100% 对齐 `docs/测试画像.md` 与 `lib/*-data.ts`。
+> 2. **Gate（刚性闸门）**：Gate 1（范围与执行体）与 Gate 2（全绿交付）必须停机确认，严禁越级推进。
+> 3. **WeChat-Voice（微信闺蜜原声体）**：大白话、真吐槽、有网感，像微信语音转文字；聊完即停，拒绝中学生作文腔与假文艺抒情。
+> 4. **Red-to-Green Loop（机审闭环）**：落盘前必跑 `refine-notes.js`，直至 0 违规全绿交付。
+
+### 章节地图 (Context Pointers)
+
+| 分册指针 | 职能定义 | 查阅时机 |
+|---|---|---|
+| [`references/00_画像与档位.md`](references/00_画像与档位.md) | 品牌词 / 品类词 / 情绪四档 / 口音表 / 评论区首条 / 独有字段 | 启动编排前 |
+| [`references/01_场景与道具库.md`](references/01_场景与道具库.md) | 5 大生活人话场景推荐与真实生活动作单真源 | 破题与场景锚定时 |
+| [`references/01_双位与正文.md`](references/01_双位与正文.md) | 五位一体 / 双位红线 / 取材七型 / 网感三要素 / 四大真实人话支柱 | 落笔撰写时（必读） |
+| [`references/02_四模式.md`](references/02_四模式.md) | 五大心理学模式（清单轰炸/倒带/一事到底/对话实录/定格） | 确定卡片模式时 |
+| [`references/03_合规审查与自检.md`](references/03_合规审查与自检.md) | 0 词表 / 医疗平替 / 批次去同构与硬规格 / 自检清单（SSOT） | 机审报错或自检时 |
+| [`references/04_分发与排期.md`](references/04_分发与排期.md) | 变现网关 / 评论首条置顶 / 发布节奏日历 / 错峰分发 | 定稿与排期时 |
+| [`references/05_示例库.md`](references/05_示例库.md) | 已过机审的真实真源样张与骨架示范 | 写作遇瓶颈时 |
+| [`references/06_草稿发布与操作手册.md`](references/06_草稿发布与操作手册.md) | 创作者后台草稿写入与发布操作规范 | 需入草稿箱时 |
+| [`references/07_图片版双模式规范.md`](references/07_图片版双模式规范.md) | 图片版双模式（观点卡片流 + 一图一题互动流）与混编规格 | 走图片版时 |
+
+### 执行步骤
+
+#### Step 1: 画像与结果核对 (Audit SSOT)
+- **动作**：查阅目标测试 `docs/测试画像.md` 与 `lib/*-data.ts`，提取品牌词、品类词、情绪四档、合法结果集、真实雷达维度/分值及官方原版金句。
+- **完成判据**：完成 SSOT 锚定，所有后续数值与金句均可溯源至代码库。
+
+#### Step 2: 交互闸门定范围与执行体 (Gate 1)
+- **动作**：停机向大哥确认三项：
+  1. 产出维度：单一测试（`design/product-docs/<测试名>/docs/`）或跨测试组合；
+  2. 产出路线：发放率打底 / 人工指定结果 / 全量结果覆盖；
+  3. 执行体委派：是否使用子代理执行文案编排。
+- **完成判据**：获得大哥明确指令，否则不得启动 Step 3。
+
+#### Step 3: 工作包与分配表生成 (Make Workpack & Plan)
+- **动作**：生成批次规约与分配表，避免同构冲突：
+  ```bash
+  node ".agent/skills/xhs-note-operator/scripts/make-workpack.js" --test <测试名> (--pick 6 [--seed auto] | --results r1,r3,...)
+  node ".agent/skills/xhs-note-operator/scripts/make-plan.js" --test <测试名> (--pick 6 [--seed auto] | --results r1,r3,...)
+  ```
+- **完成判据**：工作包与分配表落盘，各卡片模式/取材型/档位/场景分配无冲突。
+
+#### Step 4: 逐篇正向撰写 (Execute Casual-Chat Writing)
+- **动作**：对照分配表，**必读 [`references/01_双位与正文.md`](references/01_双位与正文.md) 与 [`references/01_场景与道具库.md`](references/01_场景与道具库.md)** 逐篇落笔，守住以下主干基准：
+  1. **单线因果闭环**：封面认领、标题追问与正文叙事死死咬定同一个微场景事件，情绪口气一气呵成。
+  2. **测试定位（心理命名者）**：测试仅作精准命名与情绪/反击催化剂，自然融入因果；不做战利品报幕（雷达真源分值仅限封面钩子，正文不写报告腔百分比），也不做顿悟神药。
+  3. **极简微信原声流**：全模式 10~35 字（推荐 20~35 字），嵌入 1~2 句原声对话，落地四大真实人话支柱（测后反应/反PUA/人间清醒吐槽/认知顿悟）；用当前场景原生道具收尾，聊完即停。
+  4. **输出格式**：每卡封装在 ` ```text ` 块内，要素完整——封面（2~3 行 ≤16 字、每行 ≥2 字、不拆词不复读）、标题（≤20 字）、正文、恰好 5 个标签（品牌/品类/真源结果/场景/情绪）、元数据行（`cardId`/`切片`/`商品`）、置顶首评，以及含“正文去标点实算 N 字”的自检行。
+- **完成判据**：整批文案草拟完成，每卡封装在 ` ```text ` 块内且要素齐全。
+
+#### Step 5: 双层源头机审自愈 (Red-to-Green Loop)
+- **动作**：运行机审脚本（自动核验 0 词表、SSOT 真源、版式标签、弹窗硬插、批次去同构、字数实算、假文艺词 7 项硬门禁，并输出网感建议看板）：
+  ```bash
+  node ".agent/skills/xhs-note-operator/scripts/refine-notes.js" --file "design/product-docs/<测试名>/docs/YYYY-MM-DD_发帖文案.md"
+  ```
+  若脚本 `exit 1` 阻断，对照 [`references/03_合规审查与自检.md`](references/03_合规审查与自检.md) 与报错行定向修复后重跑。
+- **完成判据**：`refine-notes.js` 返回合格率 100%，红线违规为 0，批次去同构全绿。
+
+#### Step 6: 独立建档与交付 (Gate 2)
+- **动作**：文案落盘至 `design/product-docs/<测试名>/docs/YYYY-MM-DD_发帖文案.md`；向大哥汇报资产清单与自检看板，等待验收指令。
+- **完成判据**：文件落盘且机审全绿，获得大哥明确验收确认。
