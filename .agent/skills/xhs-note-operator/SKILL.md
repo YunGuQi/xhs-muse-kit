@@ -32,16 +32,34 @@ description: 小红书图文笔记与卡片生产线。触发：小红书图文�
    ```bash
    node .agents/skills/xhs-html/scripts/render_xhs.mjs --html <html路径> --out-dir design/mobile-copy-board/data/all-matrix/xhs-cards/<卡片ID> --min-pages 4 --strict
    ```
-5. **写入手机复制板并同步**：
-   - 将文案（含标题、正文、5+ 标签、含 `切片=xhs-cards/<卡片ID>/01.png｜模式=图模式一/二/三｜页数=<N>` 的元数据行及按需编写的 `> **置顶首评**：`）保存至本地 `.md`（若缺「切片」或「页数」，`upload-copy-board.mjs` 会在推送时自动补齐）。
-   - 执行一条命令（脚本内部会自动**逐张上传 PNG 并带 3 次失败重试与进度打印**，全部图片落盘后再写入文案并更新 `index.json`，支持断点续推）：
-     ```bash
-     COPY_BOARD_URL="https://test.mutong-xhs.top/copy-api/import" node ".agent/skills/xhs-note-operator/scripts/upload-copy-board.mjs" \
-       --file <文案.md路径> \
-       --test <testId> \
-       --mode image \
-       --cards-dir "design/mobile-copy-board/data/<testId>/xhs-cards"
-     ```
+5. **写入手机复制板并同步（支持全量/哈希跳过/增量/单字段更新）**：
+   - 将文案（含标题、正文、5+ 标签、含 `切片=xhs-cards/<卡片ID>/01.png｜模式=图模式一/二/三｜页数=<N>` 的元数据行及按需编写的 `> **置顶首评**：`）保存至本地 `.md`。
+   - **重要铁律**：**只改文案字段时禁止全量重传图片**（请用 `--skip-images` 或 `--only` / `--card` 毫秒级增量更新）。五种推送用法如下：
+     1. **全量推送（默认开启 sha256 哈希比对，未变图片自动跳过）**：
+        ```bash
+        COPY_BOARD_URL="https://test.mutong-xhs.top/copy-api/import" node ".agent/skills/xhs-note-operator/scripts/upload-copy-board.mjs" \
+          --file <文案.md路径> --test <testId> --mode image --cards-dir "design/mobile-copy-board/data/<testId>/xhs-cards"
+        ```
+     2. **只改整批文案不传图（`--skip-images`，保留服务端已有图片）**：
+        ```bash
+        COPY_BOARD_URL="https://test.mutong-xhs.top/copy-api/import" node ".agent/skills/xhs-note-operator/scripts/upload-copy-board.mjs" \
+          --file <文案.md路径> --test <testId> --mode image --skip-images
+        ```
+     3. **单字段更新（`--only`，可选 `cover,title,body,tags,comment,images` 任意组合，文字模式同样支持）**：
+        ```bash
+        COPY_BOARD_URL="https://test.mutong-xhs.top/copy-api/import" node ".agent/skills/xhs-note-operator/scripts/upload-copy-board.mjs" \
+          --file <文案.md路径> --test <testId> --only title,body,comment
+        ```
+     4. **单篇增量更新（`--card <cardId>` 组合 `--only`）**：
+        ```bash
+        # 只改某 1 篇的正文或置顶首评
+        COPY_BOARD_URL="https://test.mutong-xhs.top/copy-api/import" node ".agent/skills/xhs-note-operator/scripts/upload-copy-board.mjs" \
+          --file <文案.md路径> --test <testId> --card city1212v01 --only body
+        # 只重传某 1 篇的配图
+        COPY_BOARD_URL="https://test.mutong-xhs.top/copy-api/import" node ".agent/skills/xhs-note-operator/scripts/upload-copy-board.mjs" \
+          --file <文案.md路径> --test <testId> --card city1212b07 --only images --cards-dir "design/mobile-copy-board/data/<testId>/xhs-cards"
+        ```
+     5. **图片哈希跳过说明**：默认全量与 `--only images` 都会先调服务端 `/copy-api/check-hashes` 比对 sha256，未变跳过、仅传变化的；如需强行重传可追加 `--force-images`。
    - **各测试 `testId` 对照表**（严禁全推到 `all-matrix`）：
      - `all-matrix`：总测试（四测/跨测混编）
      - `family-origin`：大女主觉醒测试
