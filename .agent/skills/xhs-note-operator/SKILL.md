@@ -25,7 +25,7 @@ description: 小红书图文笔记与卡片生产线。触发：小红书图文�
    - **模式配比与篇数**：单选观点卡片流 / 一图一题互动流 / 轻量盲选留白流，或按比例混编，以及总篇数；
    - **风格与交付范围**：按 [`references/07_图片版三模式规范.md`](references/07_图片版三模式规范.md) 选择对应页数规格，确认是否导出 PNG 及同步手机复制板。
 3. **分流制作（文案 + 3:4 HTML）**：
-   - **图模式一（观点卡片流）**：调用 [`space-xhs-writer`](../../.agents/skills/space-xhs-writer/SKILL.md) 写正文 + [`space-xhs-title`](../../.agents/skills/space-xhs-title/SKILL.md) 写标题 ➔ 调用 [`xhs-html`](../../.agents/skills/xhs-html/SKILL.md) 排为 1080×1440 多页 HTML。
+   - **图模式一（观点卡片流）**：调用 [`space-xhs-writer`](../../.agents/skills/space-xhs-writer/SKILL.md) 提炼卡片图内文案 + [`space-xhs-title`](../../.agents/skills/space-xhs-title/SKILL.md) 写标题 ➔ 调用 [`xhs-html`](../../.agents/skills/xhs-html/SKILL.md) 排为 1080×1440 多页 HTML，发布正文按 [`references/07_图片版三模式规范.md`](references/07_图片版三模式规范.md) 只写 1 句与标题关联的有梗短句。
    - **图模式二（一图一题互动流）**：按 [`references/07_图片版三模式规范.md`](references/07_图片版三模式规范.md) §二 生成真源结果晒图卡、逐题互动 HTML 及极简短文案。
    - **图模式三（轻量盲选留白流）**：按 [`references/07_图片版三模式规范.md`](references/07_图片版三模式规范.md) §三 生成痛点盲选封面、短题互动 HTML、末页留白与极简短文案。
 4. **导出 PNG**：按 [`references/07_图片版三模式规范.md`](references/07_图片版三模式规范.md) §四 执行渲染校验：
@@ -33,14 +33,14 @@ description: 小红书图文笔记与卡片生产线。触发：小红书图文�
    node .agents/skills/xhs-html/scripts/render_xhs.mjs --html <html路径> --out-dir design/mobile-copy-board/data/all-matrix/xhs-cards/<卡片ID> --min-pages 4 --strict
    ```
 5. **写入手机复制板并同步**：
-   - 确保每篇文案反引号标注行包含 `cardId=<卡片ID>` 与 `切片=xhs-cards/<卡片ID>/01.png`（若缺「切片」或「页数」，`upload-copy-board.mjs` 会在推送时自动补齐）。
+   - 将文案（含标题、正文、5+ 标签、含 `切片=xhs-cards/<卡片ID>/01.png｜模式=图模式一/二/三｜页数=<N>` 的元数据行及按需编写的 `> **置顶首评**：`）保存至本地 `.md`（若缺「切片」或「页数」，`upload-copy-board.mjs` 会在推送时自动补齐）。
    - 执行一条命令（脚本内部会自动**逐张上传 PNG 并带 3 次失败重试与进度打印**，全部图片落盘后再写入文案并更新 `index.json`，支持断点续推）：
      ```bash
      COPY_BOARD_URL="https://test.mutong-xhs.top/copy-api/import" node ".agent/skills/xhs-note-operator/scripts/upload-copy-board.mjs" \
        --file <文案.md路径> \
        --test <testId> \
        --mode image \
-       --cards-dir "design/mobile-copy-board/data/all-matrix/xhs-cards"
+       --cards-dir "design/mobile-copy-board/data/<testId>/xhs-cards"
      ```
    - **各测试 `testId` 对照表**（严禁全推到 `all-matrix`）：
      - `all-matrix`：总测试（四测/跨测混编）
