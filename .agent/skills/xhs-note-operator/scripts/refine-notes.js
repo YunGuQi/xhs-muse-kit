@@ -65,6 +65,7 @@ const PATTERN_RANGES = {
   '模式三': { min: 10, max: 135, name: '模式三（痛点自白/极简原声）' },
   '模式四': { min: 10, max: 80, name: '模式四（怪癖暗号/极简原声）' },
   '模式五': { min: 10, max: 35, name: '模式五（为为定格）' },
+  '模式六': { min: 45, max: 120, name: '模式六（爆款情景白描/人设对照）' },
   'A档': { min: 10, max: 35, name: 'A档（纯自嘲微短帖）' },
 };
 
@@ -1392,26 +1393,26 @@ function runCli() {
     // 模式识别（从 meta、cardId 或周边自检文本推断）
     let detectedPattern = null;
     if (meta) {
-      const mPat = meta.match(/模式=(模式[一二三四五]|A档)/);
+      const mPat = meta.match(/模式=(模式[一二三四五六]|A档)/);
       if (mPat) detectedPattern = mPat[1];
     }
     if (!detectedPattern) {
       const mCardId = meta ? meta.match(/cardId=([a-zA-Z0-9_]+)/) : null;
       if (mCardId) {
-        const mSub = mCardId[1].match(/_m([1-5])/);
+        const mSub = mCardId[1].match(/_m([1-6])/);
         if (mSub) {
-          const map = { '1': '模式一', '2': '模式二', '3': '模式三', '4': '模式四', '5': '模式五' };
+          const map = { '1': '模式一', '2': '模式二', '3': '模式三', '4': '模式四', '5': '模式五', '6': '模式六' };
           detectedPattern = map[mSub[1]];
         }
       }
     }
     if (!detectedPattern && surroundingText) {
-      const mSurr = surroundingText.match(/(模式[一二三四五]|A档)/);
+      const mSurr = surroundingText.match(/(模式[一二三四五六]|A档)/);
       if (mSurr) detectedPattern = mSurr[1];
       if (!detectedPattern) {
-        const mSub = surroundingText.match(/_m([1-5])\b/);
+        const mSub = surroundingText.match(/_m([1-6])\b/);
         if (mSub) {
-          const map = { '1': '模式一', '2': '模式二', '3': '模式三', '4': '模式四', '5': '模式五' };
+          const map = { '1': '模式一', '2': '模式二', '3': '模式三', '4': '模式四', '5': '模式五', '6': '模式六' };
           detectedPattern = map[mSub[1]];
         }
       }
