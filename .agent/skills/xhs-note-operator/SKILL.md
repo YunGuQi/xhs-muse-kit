@@ -20,7 +20,8 @@ description: 小红书图文笔记与卡片生产线。触发：小红书图文�
 > 支持 **图模式一（观点卡片流）**、**图模式二（一图一题互动流）** 与 **图模式三（轻量盲选留白流）**，可单选也可混编轮换，详细规格见 [`references/07_图片版三模式规范.md`](references/07_图片版三模式规范.md)。
 
 1. **SSOT 核对**：查阅目标测试 `docs/测试画像.md` 与 `07` 规范中的题库真源，锁定真实结果名、痛点及原版题目/选项。
-2. **交互闸门定范围与模式 (Gate 1)**：未获确认不得批量生成，停机确认三项：
+2. **交互闸门定范围与模式 (Gate 1)**：未获确认不得批量生成，停机确认四项：
+   - **目标账号**：单选（`安安主号` / `微光` / `灵光` / `岛屿回音亭`），或**每个账号各自独立制作一份**（参考 `design/accounts/<账号名>/profile.md` 区分口吻与人设，防撞车）；
    - **目标测试**：单一测试或跨测试组合（如多测混编）；
    - **模式配比与篇数**：单选观点卡片流 / 一图一题互动流 / 轻量盲选留白流，或按比例混编，以及总篇数；
    - **风格与交付范围**：按 [`references/07_图片版三模式规范.md`](references/07_图片版三模式规范.md) 选择对应页数规格，确认是否导出 PNG 及同步手机复制板。
@@ -32,13 +33,13 @@ description: 小红书图文笔记与卡片生产线。触发：小红书图文�
    ```bash
    node .agents/skills/xhs-html/scripts/render_xhs.mjs --html <html路径> --out-dir design/mobile-copy-board/data/all-matrix/xhs-cards/<卡片ID> --min-pages 4 --strict
    ```
-5. **写入手机复制板并同步（支持全量/哈希跳过/增量/单字段更新）**：
-   - 将文案（含标题、正文、5+ 标签、含 `切片=xhs-cards/<卡片ID>/01.png｜模式=图模式一/二/三｜页数=<N>` 的元数据行及按需编写的 `> **置顶首评**：`）保存至本地 `.md`。
-   - **重要铁律**：**只改文案字段时禁止全量重传图片**（请用 `--skip-images` 或 `--only` / `--card` 毫秒级增量更新）。五种推送用法如下：
+5. **写入手机复制板并同步（支持 4 账号隔离与全量/哈希跳过/增量/单字段更新）**：
+   - 按账号分文件写入 `YYYY-MM-DD_<账号名>_发帖文案.md`（文件头注明 `> **账号**：<账号名>`，如 `安安主号` / `微光` / `灵光` / `岛屿回音亭`，单卡元数据行含 `切片=xhs-cards/<卡片ID>/01.png｜模式=图模式一/二/三｜页数=<N>` 及按需编写的 `> **置顶首评**：`）。
+   - **重要铁律**：**只改文案字段时禁止全量重传图片**（请用 `--skip-images` 或 `--only` / `--card` 毫秒级增量更新；脚本会自动读取文件头 `> **账号**：` 或通过 `--account <账号名>` 写入 `index.json` 的 `account` 字段）：
      1. **全量推送（默认开启 sha256 哈希比对，未变图片自动跳过）**：
         ```bash
         COPY_BOARD_URL="https://test.mutong-xhs.top/copy-api/import" node ".agent/skills/xhs-note-operator/scripts/upload-copy-board.mjs" \
-          --file <文案.md路径> --test <testId> --mode image --cards-dir "design/mobile-copy-board/data/<testId>/xhs-cards"
+          --file <文案.md路径> --test <testId> --mode image --account <账号名> --cards-dir "design/mobile-copy-board/data/<testId>/xhs-cards"
         ```
      2. **只改整批文案不传图（`--skip-images`，保留服务端已有图片）**：
         ```bash
@@ -52,10 +53,8 @@ description: 小红书图文笔记与卡片生产线。触发：小红书图文�
         ```
      4. **单篇增量更新（`--card <cardId>` 组合 `--only`）**：
         ```bash
-        # 只改某 1 篇的正文或置顶首评
         COPY_BOARD_URL="https://test.mutong-xhs.top/copy-api/import" node ".agent/skills/xhs-note-operator/scripts/upload-copy-board.mjs" \
           --file <文案.md路径> --test <testId> --card city1212v01 --only body
-        # 只重传某 1 篇的配图
         COPY_BOARD_URL="https://test.mutong-xhs.top/copy-api/import" node ".agent/skills/xhs-note-operator/scripts/upload-copy-board.mjs" \
           --file <文案.md路径> --test <testId> --card city1212b07 --only images --cards-dir "design/mobile-copy-board/data/<testId>/xhs-cards"
         ```
@@ -99,10 +98,11 @@ description: 小红书图文笔记与卡片生产线。触发：小红书图文�
 - **完成判据**：完成 SSOT 锚定，所有后续数值与金句均可溯源至代码库。
 
 #### Step 2: 交互闸门定范围与执行体 (Gate 1)
-- **动作**：停机向大哥确认三项：
-  1. 产出维度：单一测试（`design/product-docs/<测试名>/docs/`）或跨测试组合；
-  2. 产出路线：发放率打底 / 人工指定结果 / 全量结果覆盖；
-  3. 执行体委派：是否使用子代理执行文案编排。
+- **动作**：停机向大哥确认四项：
+  1. 目标账号：指定单个账号（`安安主号` / `微光` / `灵光` / `岛屿回音亭`）或 **为每个活跃账号各自独立生成一份**（对齐 `design/accounts/<账号名>/profile.md`）；
+  2. 产出维度：单一测试（`design/product-docs/<测试名>/docs/`）或跨测试组合；
+  3. 产出路线：发放率打底 / 人工指定结果 / 全量结果覆盖；
+  4. 执行体委派：是否使用子代理执行文案编排。
 - **完成判据**：获得大哥明确指令，否则不得启动 Step 3。
 
 #### Step 3: 工作包与分配表生成 (Make Workpack & Plan)
@@ -118,7 +118,7 @@ description: 小红书图文笔记与卡片生产线。触发：小红书图文�
   1. **单线因果闭环**：封面认领、标题追问与正文叙事死死咬定同一个微场景事件，情绪口气一气呵成。
   2. **测试定位（心理命名者）**：测试仅作精准命名与情绪/反击催化剂，自然融入因果；不做战利品报幕（雷达真源分值仅限封面钩子，正文不写报告腔百分比），也不做顿悟神药。
   3. **极简微信原声流 / 爆款白描流**：模式一~五推荐 10~35 字原声短打；模式六支持 45~120 字情景白描或人设对照；用当前场景原生道具或明确互动句收尾。
-  4. **输出格式**：每卡封装在 ` ```text ` 块内，要素完整——封面（2~3 行 ≤16 字、每行 ≥2 字、不拆词不复读）、标题（≤20 字）、正文、恰好 5 个标签（品牌/品类/真源结果/场景/情绪）、元数据行（`cardId`/`切片`/`商品`）、置顶首评，以及含“正文去标点实算 N 字”的自检行。
+  4. **输出格式**：每卡封装在 ` ```text ` 块内，要素完整——封面（2~3 行 ≤16 字、每行 ≥2 字、不拆词不复读）、标题（≤20 字）、正文、恰好 5 个标签（品牌/品类/真源结果/场景/情绪）、元数据行（`cardId`/`账号`/`切片`/`商品`）、置顶首评，以及含“正文去标点实算 N 字”的自检行。
 - **完成判据**：整批文案草拟完成，每卡封装在 ` ```text ` 块内且要素齐全。
 
 #### Step 5: 双层源头机审自愈 (Red-to-Green Loop)
@@ -130,5 +130,5 @@ description: 小红书图文笔记与卡片生产线。触发：小红书图文�
 - **完成判据**：`refine-notes.js` 返回合格率 100%，红线违规为 0，批次去同构全绿。
 
 #### Step 6: 独立建档与交付 (Gate 2)
-- **动作**：文案落盘至 `design/product-docs/<测试名>/docs/YYYY-MM-DD_发帖文案.md`；向大哥汇报资产清单与自检看板，等待验收指令。
+- **动作**：按账号独立落盘至 `design/product-docs/<测试名>/docs/YYYY-MM-DD_<账号名>_发帖文案.md`（文件头注明 `> **账号**：<账号名>`）；若同步手机复制板则在 `index.json` 写入 `"account": "<账号名>"`；向大哥汇报资产清单与自检看板，等待验收指令。
 - **完成判据**：文件落盘且机审全绿，获得大哥明确验收确认。

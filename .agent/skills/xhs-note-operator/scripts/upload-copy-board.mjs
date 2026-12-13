@@ -31,6 +31,7 @@ const skipImages = hasFlag('--skip-images');
 const forceImages = hasFlag('--force-images');
 const onlyRaw = arg('--only', '');
 const cardFilterRaw = arg('--card', '');
+const accountArg = arg('--account', '');
 
 const VALID_FIELDS = new Set(['cover', 'title', 'body', 'tags', 'comment', 'images']);
 const TEXT_FIELDS = ['cover', 'title', 'body', 'tags', 'comment'];
@@ -77,6 +78,12 @@ function deriveEndpoint(baseImportUrl, endpointName) {
   return baseImportUrl.replace(/\/+$/, '') + `/${endpointName}`;
 }
 
+function extractDocAccount(mdText) {
+  const headMatch = String(mdText || '').match(/(?:^|\r?\n)>\s*\*\*账号\*\*[：:]\s*([^\r\n`]+)/);
+  if (headMatch) return headMatch[1].trim();
+  const metaMatch = String(mdText || '').match(/`[^`]*?(?:^|[｜|])账号=([^｜|`]+)[^`]*`/);
+  return metaMatch ? metaMatch[1].trim() : '';
+}
 function sha256Buffer(buf) {
   return crypto.createHash('sha256').update(buf).digest('hex');
 }
@@ -276,6 +283,7 @@ async function uploadImagesIncremental(targetCards) {
 }
 
 let content = fs.readFileSync(file, 'utf8');
+const docAccount = (accountArg || extractDocAccount(content) || '').trim();
 const filename = path.basename(file);
 const allParsedCards = parseCardsFromMd(content);
 
@@ -322,10 +330,7 @@ if (wantsOnlyMode) {
     const partialUrl = deriveEndpoint(apiUrl, 'partial-update');
     const resData = await postJsonWithRetry(
       partialUrl,
-      {
-        testId,
-        filename,
-        updates,
+      { testId, filename, ...(docAccount ? { account: docAccount } : {}), updates,
         uploadedImages: imgStats.uploadedImages,
         skippedImages: imgStats.skippedImages,
       },
@@ -353,7 +358,7 @@ if (wantsOnlyMode) {
 if (mode === 'text') {
   const data = await postJsonWithRetry(
     apiUrl,
-    { testId, filename, content, mode: 'text' },
+    { testId, filename, content, mode: 'text', ...(docAccount ? { account: docAccount } : {}) },
     { timeoutMs: 45000, retries: 3, label: `上传文字版 ${filename}` }
   );
   console.log('上传成功:', JSON.stringify(data));
@@ -365,7 +370,7 @@ if (skipImages) {
   const finalizeUrl = deriveEndpoint(apiUrl, 'finalize');
   const finalRes = await postJsonWithRetry(
     finalizeUrl,
-    { testId, filename, content, mode: 'image', skipImages: true, uploadedImages: 0, skippedImages: 0 },
+    { testId, filename, content, mode: 'image', ...(docAccount ? { account: docAccount } : {}), skipImages: true, uploadedImages: 0, skippedImages: 0 },
     { timeoutMs: 30000, retries: 3, label: `仅更新文案 ${filename} (--skip-images)` }
   );
   console.log('上传成功:', JSON.stringify(finalRes));
@@ -404,12 +409,7 @@ console.log(`图片同步完成: uploaded=${imgStats.uploadedImages}, skipped=${
 const finalizeUrl = deriveEndpoint(apiUrl, 'finalize');
 const finalRes = await postJsonWithRetry(
   finalizeUrl,
-  {
-    testId,
-    filename,
-    content,
-    mode: 'image',
-    uploadedImages: imgStats.uploadedImages,
+  { testId, filename, content, mode: 'image', ...(docAccount ? { account: docAccount } : {}), uploadedImages: imgStats.uploadedImages,
     skippedImages: imgStats.skippedImages,
   },
   { timeoutMs: 30000, retries: 3, label: `写入文案与索引 ${filename}` }
