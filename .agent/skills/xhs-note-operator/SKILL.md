@@ -9,7 +9,7 @@ description: 小红书图文笔记与卡片生产线。触发：小红书图文�
 
 若用户未指定模式，**必须先停机询问**（可顺带一起确认目标测试与产出篇数，减少往返）：
 1. **📝 文字版**：走微信原声流 + `refine-notes.js` 机审闭环（见「文字版工作流」）。
-2. **🖼️ 图片版**：支持 **观点卡片流**、**一图一题互动流** 与 **轻量盲选留白流** 三模式（可单做或混编，见 [`references/07_图片版三模式规范.md`](references/07_图片版三模式规范.md)）。
+2. **🖼️ 图片版**：支持 **观点卡片流**、**一图一题互动流**、**轻量盲选留白流** 与 **系列海报情绪流** 四模式（可单做或混编，见 [`references/07_图片版规范.md`](references/07_图片版规范.md)）。
 
 用户已明确指定模式时，直接进入对应分支。
 
@@ -17,55 +17,26 @@ description: 小红书图文笔记与卡片生产线。触发：小红书图文�
 
 ## 图片版工作流 (Image-Card Pipeline)
 
-> 支持 **图模式一（观点卡片流）**、**图模式二（一图一题互动流）** 与 **图模式三（轻量盲选留白流）**，可单选也可混编轮换，详细规格见 [`references/07_图片版三模式规范.md`](references/07_图片版三模式规范.md)。
+> 支持 **图模式一（观点卡片流）**、**图模式二（一图一题互动流）**、**图模式三（轻量盲选留白流）** 与 **图模式四（系列海报情绪流）**，可单选也可混编轮换，详细规格见 [`references/07_图片版规范.md`](references/07_图片版规范.md)。
 
 1. **SSOT 核对**：查阅目标测试 `docs/测试画像.md` 与 `07` 规范中的题库真源，锁定真实结果名、痛点及原版题目/选项。
 2. **交互闸门定范围与模式 (Gate 1)**：未获确认不得批量生成，停机确认四项：
    - **目标账号**：单选（`安安主号` / `微光` / `灵光` / `岛屿回音亭`），或**每个账号各自独立制作一份**（参考 `design/accounts/<账号名>/profile.md` 区分口吻与人设，防撞车）；
    - **目标测试**：单一测试或跨测试组合（如多测混编）；
-   - **模式配比与篇数**：单选观点卡片流 / 一图一题互动流 / 轻量盲选留白流，或按比例混编，以及总篇数；
-   - **风格与交付范围**：按 [`references/07_图片版三模式规范.md`](references/07_图片版三模式规范.md) 选择对应页数规格，确认是否导出 PNG 及同步手机复制板。
+   - **模式配比与篇数**：单选观点卡片流 / 一图一题互动流 / 轻量盲选留白流 / 系列海报情绪流，或按比例混编，以及总篇数；
+   - **风格与交付范围**：按 [`references/07_图片版规范.md`](references/07_图片版规范.md) 选择对应页数规格，确认是否导出 PNG 及同步手机复制板。
 3. **分流制作（文案 + 3:4 HTML）**：
-   - **图模式一（观点卡片流）**：调用 [`space-xhs-writer`](../../.agents/skills/space-xhs-writer/SKILL.md) 提炼卡片图内文案 + [`space-xhs-title`](../../.agents/skills/space-xhs-title/SKILL.md) 写标题 ➔ 调用 [`xhs-html`](../../.agents/skills/xhs-html/SKILL.md) 排为 1080×1440 多页 HTML，发布正文按 [`references/07_图片版三模式规范.md`](references/07_图片版三模式规范.md) 只写 1 句与标题关联的有梗短句。
-   - **图模式二（一图一题互动流）**：按 [`references/07_图片版三模式规范.md`](references/07_图片版三模式规范.md) §二 生成真源结果晒图卡、逐题互动 HTML 及极简短文案。
-   - **图模式三（轻量盲选留白流）**：按 [`references/07_图片版三模式规范.md`](references/07_图片版三模式规范.md) §三 生成痛点盲选封面、短题互动 HTML、末页留白与极简短文案。
-4. **导出 PNG**：按 [`references/07_图片版三模式规范.md`](references/07_图片版三模式规范.md) §四 执行渲染校验：
+   - **图模式一（观点卡片流）**：调用 [`space-xhs-writer`](../../.agents/skills/space-xhs-writer/SKILL.md) 提炼卡片图内文案 + [`space-xhs-title`](../../.agents/skills/space-xhs-title/SKILL.md) 写标题 ➔ 调用 [`xhs-html`](../../.agents/skills/xhs-html/SKILL.md) 排为 1080×1440 多页 HTML，发布正文按 [`references/07_图片版规范.md`](references/07_图片版规范.md) 只写 1 句与标题关联的有梗短句。
+   - **图模式二（一图一题互动流）**：按 [`references/07_图片版规范.md`](references/07_图片版规范.md) §二 生成换词悬念首图或争议首题卡、逐题互动 HTML 及极简短文案。
+   - **图模式三（轻量盲选留白流）**：按 [`references/07_图片版规范.md`](references/07_图片版规范.md) §三 生成痛点盲选封面、短题互动 HTML、末页留白与极简短文案。
+   - **图模式四（系列海报情绪流）**：按 [`references/07_图片版规范.md`](references/07_图片版规范.md) §四 结合 `gpt-image-2-style-library` 与 Larus 变量模板出无字系列底图，再用 `xhs-html` 叠字排版并配 1 句有梗短文案。
+4. **导出 PNG**：按 [`references/07_图片版规范.md`](references/07_图片版规范.md) §五 执行渲染校验：
    ```bash
    node .agents/skills/xhs-html/scripts/render_xhs.mjs --html <html路径> --out-dir design/mobile-copy-board/data/all-matrix/xhs-cards/<卡片ID> --min-pages 4 --strict
    ```
-5. **写入手机复制板并同步（支持 4 账号隔离与全量/哈希跳过/增量/单字段更新）**：
-   - 按账号分文件写入 `YYYY-MM-DD_<账号名>_发帖文案.md`（文件头注明 `> **账号**：<账号名>`，如 `安安主号` / `微光` / `灵光` / `岛屿回音亭`，单卡元数据行含 `切片=xhs-cards/<卡片ID>/01.png｜模式=图模式一/二/三｜页数=<N>` 及按需编写的 `> **置顶首评**：`）。
-   - **重要铁律**：**只改文案字段时禁止全量重传图片**（请用 `--skip-images` 或 `--only` / `--card` 毫秒级增量更新；脚本会自动读取文件头 `> **账号**：` 或通过 `--account <账号名>` 写入 `index.json` 的 `account` 字段）：
-     1. **全量推送（默认开启 sha256 哈希比对，未变图片自动跳过）**：
-        ```bash
-        COPY_BOARD_URL="https://test.mutong-xhs.top/copy-api/import" node ".agent/skills/xhs-note-operator/scripts/upload-copy-board.mjs" \
-          --file <文案.md路径> --test <testId> --mode image --account <账号名> --cards-dir "design/mobile-copy-board/data/<testId>/xhs-cards"
-        ```
-     2. **只改整批文案不传图（`--skip-images`，保留服务端已有图片）**：
-        ```bash
-        COPY_BOARD_URL="https://test.mutong-xhs.top/copy-api/import" node ".agent/skills/xhs-note-operator/scripts/upload-copy-board.mjs" \
-          --file <文案.md路径> --test <testId> --mode image --skip-images
-        ```
-     3. **单字段更新（`--only`，可选 `cover,title,body,tags,comment,images` 任意组合，文字模式同样支持）**：
-        ```bash
-        COPY_BOARD_URL="https://test.mutong-xhs.top/copy-api/import" node ".agent/skills/xhs-note-operator/scripts/upload-copy-board.mjs" \
-          --file <文案.md路径> --test <testId> --only title,body,comment
-        ```
-     4. **单篇增量更新（`--card <cardId>` 组合 `--only`）**：
-        ```bash
-        COPY_BOARD_URL="https://test.mutong-xhs.top/copy-api/import" node ".agent/skills/xhs-note-operator/scripts/upload-copy-board.mjs" \
-          --file <文案.md路径> --test <testId> --card city1212v01 --only body
-        COPY_BOARD_URL="https://test.mutong-xhs.top/copy-api/import" node ".agent/skills/xhs-note-operator/scripts/upload-copy-board.mjs" \
-          --file <文案.md路径> --test <testId> --card city1212b07 --only images --cards-dir "design/mobile-copy-board/data/<testId>/xhs-cards"
-        ```
-     5. **图片哈希跳过说明**：默认全量与 `--only images` 都会先调服务端 `/copy-api/check-hashes` 比对 sha256，未变跳过、仅传变化的；如需强行重传可追加 `--force-images`。
-   - **各测试 `testId` 对照表**（严禁全推到 `all-matrix`）：
-     - `all-matrix`：总测试（四测/跨测混编）
-     - `family-origin`：大女主觉醒测试
-     - `emo`：深度情绪内耗测试
-     - `destiny-lover`：命定恋人测试
-     - `city`：性格城市匹配测试
-     - `love-species`：恋爱物种分析
+5. **写入手机复制板并同步**：
+   - 按账号分文件写入 `design/mobile-copy-board/data/<testId>/YYYY-MM-DD_<账号名>_发帖文案.md`（文件头注明 `> **账号**：<账号名>`，或单卡元数据行写 `账号=<账号名>`），并在 `index.json` 写入 `"account": "<账号名>"` 实现控制台按账号隔离展示（同时含标题、正文、5+ 标签、`页数=<N>` 与按需编写的 `> **置顶首评**：`）。
+   - 执行 `scp` 上传更新后的文案、`index.json` 与 `xhs-cards/<卡片ID>/` 至服务器（`114.132.183.186:/www/wwwroot/copy-board/`），供手机端 `https://test.mutong-xhs.top/copy/` 在「🖼️ 图片模式」下按账号存图、复制文案与一键复制置顶首评。
 
 ---
 
