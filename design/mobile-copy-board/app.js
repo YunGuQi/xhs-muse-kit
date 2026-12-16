@@ -1515,20 +1515,25 @@
   async function downloadImageBlob(url, filename) {
     if (!url) return;
     try {
-      showToast('正在准备下载图片...', 1000);
-      const resp = await fetch(url);
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const blob = await resp.blob();
+      const fname = filename || 'xhs_slice.png';
+      // 优先复用内存缓存 File，消除批量下载时的网络耗时竞速
+      let blob = readyImageFileMap.get(`${url}::${fname}`) || null;
+      if (!blob) {
+        showToast('正在准备下载图片...', 1000);
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        blob = await resp.blob();
+      }
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = blobUrl;
-      a.download = filename || 'xhs_slice.png';
+      a.download = fname;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(blobUrl), 30000);
       triggerHaptic(20);
-      showToast(`已开始下载: ${filename}`);
+      showToast(`已开始下载: ${fname}`);
     } catch (err) {
       const msg = String((err && err.message) || err || '');
       if (/HTTP\s*404/i.test(msg)) {
@@ -1578,8 +1583,12 @@
         return;
       }
 
-      // 安卓浏览器直接走文件下载（系统相册会自动扫描下载目录），避免分享接口不兼容或弹出社交软件面板
+      // 安卓端：先全量并发预加载进内存消除网速差异，再保持 350ms 快速间隔依次落盘
       if (isAndroid) {
+        if (items.length > 1) {
+          showToast(`正在准备 ${items.length} 张图片，即将快速保存...`, 1500);
+          await preloadImageFiles(items);
+        }
         await downloadItemsSequentially(
           items,
           `正在保存 ${items.length} 张图片，请留意浏览器下载通知或相册`
