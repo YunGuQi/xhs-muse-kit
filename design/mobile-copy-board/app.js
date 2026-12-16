@@ -285,23 +285,47 @@
     }
   }
 
+  function fallbackExecCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-9999px';
+    ta.style.left = '-9999px';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    // 兼容部分国产/iOS 移动浏览器 select() 选不全的问题
+    try {
+      ta.setSelectionRange(0, text.length);
+    } catch (_) {}
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  }
+
   async function copyToClipboard(text, btnEl, labelName) {
     if (!text) {
       showToast('内容为空');
       return;
     }
     try {
+      let copied = false;
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(text);
-      } else {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
+        try {
+          await navigator.clipboard.writeText(text);
+          copied = true;
+        } catch (_) {
+          // 国产浏览器（如荣耀/华为自带浏览器）writeText 拒权时自动降级到 execCommand
+          copied = false;
+        }
+      }
+      if (!copied) {
+        copied = fallbackExecCopy(text);
+      }
+      if (!copied) {
+        throw new Error('浏览器禁止写入剪贴板');
       }
       triggerHaptic(20);
       showToast(`已复制${labelName || ''}`);
