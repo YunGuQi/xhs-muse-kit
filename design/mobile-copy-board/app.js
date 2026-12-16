@@ -1530,14 +1530,12 @@
       triggerHaptic(20);
       showToast(`已开始下载: ${filename}`);
     } catch (err) {
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename || 'xhs_slice.png';
-      a.target = '_blank';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      showToast('已调起文件下载');
+      const msg = String((err && err.message) || err || '');
+      if (/HTTP\s*404/i.test(msg)) {
+        showToast('该卡片暂无图片 (404)', 2600);
+        return;
+      }
+      showToast(`下载失败: ${msg || '网络异常'}`, 2800);
     }
   }
 
