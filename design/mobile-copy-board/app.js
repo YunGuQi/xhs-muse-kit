@@ -1491,20 +1491,25 @@
   async function downloadImageBlob(url, filename) {
     if (!url) return;
     try {
-      showToast('正在准备下载图片...', 1000);
-      const resp = await fetch(url);
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const blob = await resp.blob();
+      const fname = filename || 'xhs_slice.png';
+      // 优先复用内存缓存 File，消除批量下载时的网络耗时竞速
+      let blob = readyImageFileMap.get(`${url}::${fname}`) || null;
+      if (!blob) {
+        showToast('正在准备下载图片...', 1000);
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        blob = await resp.blob();
+      }
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = blobUrl;
-      a.download = filename || 'xhs_slice.png';
+      a.download = fname;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(blobUrl), 30000);
       triggerHaptic(20);
-      showToast(`已开始下载: ${filename}`);
+      showToast(`已开始下载: ${fname}`);
     } catch (err) {
       const a = document.createElement('a');
       a.href = url;
@@ -1532,12 +1537,12 @@
     }
   }
 
-  async function downloadItemsSequentially(items, toastText) {
+  async function downloadItemsSequentially(items, toastText, delayMs = 350) {
     showToast(toastText || `正在下载 ${items.length} 张图片...`, 1800);
     for (let i = 0; i < items.length; i++) {
       await downloadImageBlob(items[i].url, items[i].filename);
       if (i < items.length - 1) {
-        await new Promise((r) => setTimeout(r, 350));
+        await new Promise((r) => setTimeout(r, delayMs));
       }
     }
   }
@@ -1556,11 +1561,16 @@
         return;
       }
 
-      // 安卓浏览器直接走文件下载（系统相册会自动扫描下载目录），避免分享接口不兼容或弹出社交软件面板
+      // 安卓端：先全量预加载到内存消除网络耗时竞速，再以 1.1s 间隔逐张落盘确保跨过秒级时间戳粒度
       if (isAndroid) {
+        if (items.length > 1) {
+          showToast(`正在准备 ${items.length} 张图片，按顺序保存中...`, 2000);
+          await preloadImageFiles(items);
+        }
         await downloadItemsSequentially(
           items,
-          `正在保存 ${items.length} 张图片，请留意浏览器下载通知或相册`
+          `正在按顺序保存 ${items.length} 张图片，请留意相册/下载通知`,
+          1100
         );
         return;
       }
