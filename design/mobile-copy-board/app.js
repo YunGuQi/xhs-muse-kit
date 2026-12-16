@@ -143,6 +143,7 @@
     imageModeTitle: document.getElementById('image-mode-title'),
     imageModeSub: document.getElementById('image-mode-sub'),
     btnImageModeSaveAll: document.getElementById('btn-image-mode-save-all'),
+    btnImageModeShareAll: document.getElementById('btn-image-mode-share-all'),
   };
 
   let toastTimer = null;
@@ -1125,6 +1126,13 @@
       el.btnImageModeSaveAll.style.display = images.length > 0 ? 'inline-block' : 'none';
       el.btnImageModeSaveAll.textContent = images.length > 0 ? `⏳ 准备相册 (${images.length}张)` : '📲 存相册';
     }
+    if (el.btnImageModeShareAll) {
+      const showAndroidShare =
+        images.length > 0 &&
+        /Android/i.test(navigator.userAgent || '') &&
+        typeof navigator.share === 'function';
+      el.btnImageModeShareAll.style.display = showAndroidShare ? 'inline-block' : 'none';
+    }
 
     if (images.length === 0) {
       el.imageModeGrid.innerHTML =
@@ -1655,6 +1663,68 @@
   function shareSliceToAlbum(url, filename) {
     if (!url) return;
     return saveItemsToAlbumOrDownload([{ url, filename: filename || 'xhs_slice.png' }]);
+  }
+
+  async function shareAllCurrentImagesToXhs() {
+    const { filteredCards, currentIndex } = state;
+    if (!filteredCards || !filteredCards[currentIndex]) return;
+    const card = filteredCards[currentIndex];
+    const modeImages = collectCardImagesForMode(card);
+    if (!modeImages.length) {
+      showToast('当前卡片没有可分享的图片');
+      return;
+    }
+    const items = modeImages.map((item, i) => ({
+      url: resolveImageUrl(item.url),
+      filename: `${card.code || card.id || 'xhs'}_p${i + 1}.png`,
+    }));
+
+    // 优先同步从内存缓存取出有序 File[]，确保 0 延迟触发系统分享（不被手势拦截）
+    const syncFiles = items.map((it) => readyImageFileMap.get(`${it.url}::${it.filename}`)).filter(Boolean);
+    if (syncFiles.length === items.length) {
+      const sharePromise = trySyncShareFiles(syncFiles, card.title || `分享 ${syncFiles.length} 张配图`);
+      if (sharePromise) {
+        showToast('请在分享面板中选择「小红书」或「图库」', 2800);
+        try {
+          await sharePromise;
+          triggerHaptic(30);
+          return;
+        } catch (err) {
+          if (err && (err.name === 'AbortError' || String(err.message || '').toLowerCase().includes('cancel'))) {
+            return;
+          }
+          if (err && err.name === 'NotAllowedError') {
+            showToast('✅ 图片已缓存，请再点一次「分享发帖」即可弹出', 2800);
+            return;
+          }
+          showToast(`当前浏览器不支持多图分享: ${err && err.message ? err.message : ''}`, 3000);
+          return;
+        }
+      }
+      showToast('当前浏览器不支持多图分享，请点右侧「存相册」', 3000);
+      return;
+    }
+
+    showToast(`正在准备 ${items.length} 张配图...`, 1800);
+    const loadedFiles = (await preloadImageFiles(items)).filter(Boolean);
+    if (!loadedFiles.length) {
+      showToast('图片尚未生成或加载失败，无法分享', 2800);
+      return;
+    }
+    const retryPromise = trySyncShareFiles(loadedFiles, card.title || `分享 ${loadedFiles.length} 张配图`);
+    if (retryPromise) {
+      try {
+        await retryPromise;
+        triggerHaptic(30);
+      } catch (err) {
+        if (err && (err.name === 'AbortError' || String(err.message || '').toLowerCase().includes('cancel'))) {
+          return;
+        }
+        showToast('✅ 图片已就绪，请再点一次「分享发帖」即可直传', 2800);
+      }
+    } else {
+      showToast('当前浏览器不支持多图分享，请点右侧「存相册」', 3000);
+    }
   }
 
   async function downloadAllCurrentImages() {
@@ -2323,6 +2393,9 @@
       }
       if (el.btnImageModeSaveAll) {
         el.btnImageModeSaveAll.addEventListener('click', downloadAllCurrentImages);
+      }
+      if (el.btnImageModeShareAll) {
+        el.btnImageModeShareAll.addEventListener('click', shareAllCurrentImagesToXhs);
       }
       const btnImgCopyTitle = document.getElementById('btn-img-copy-title');
       if (btnImgCopyTitle && el.btnCopyTitle) {

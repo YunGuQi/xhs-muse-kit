@@ -2311,7 +2311,10 @@ body {
           <div class="image-mode-title" id="image-mode-title">当前笔记配图</div>
           <div class="image-mode-sub" id="image-mode-sub">长按图片可直接存相册，或点击保存 PNG</div>
         </div>
-        <button type="button" id="btn-image-mode-save-all" class="btn-save-all-mode">📲 存相册</button>
+        <div style="display:flex;gap:8px;align-items:center;flex-shrink:0;">
+          <button type="button" id="btn-image-mode-share-all" class="btn-save-all-mode" style="display:none;background:#ff2442;">📤 分享发帖</button>
+          <button type="button" id="btn-image-mode-save-all" class="btn-save-all-mode">📲 存相册</button>
+        </div>
       </div>
       <div class="image-mode-copy-bar">
         <button type="button" id="btn-img-copy-title" class="btn-img-mode-copy">📋 复制标题</button>
@@ -2352,6 +2355,6 @@ body {
 
   <script src="./data.js?v=20261213_ui_v23"></script>
   <script src="./parse-md.js?v=20261213_ui_v23"></script>
-  <script src="./app.js?v=20261216_ui_v29"></script>
+  <script src="./app.js?v=20261216_ui_v30"></script>
 </body>
 </html>
