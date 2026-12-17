@@ -1694,7 +1694,7 @@
         return;
       }
 
-      // 安卓端：转高清 JPG 并写入递减 1 分钟 EXIF 拍摄时间（P1 最新），再倒序(末张->首张)落盘锁死相册与小红书选图顺序
+      // 安卓端：转高清 JPG 并写入递减 2 秒 EXIF 拍摄时间（P1 最新，总跨度仅数秒防跨笔记交叉），再倒序(末张->首张)落盘
       if (isAndroid) {
         showToast(`正在为 ${items.length} 张图写入排序时间，请稍候...`, 2000);
         const loadedFiles = await preloadImageFiles(items);
@@ -1706,7 +1706,7 @@
             loadedFiles[i] ||
             readyImageFileMap.get(`${origItem.url}::${origItem.filename}`) ||
             null;
-          const exifDate = new Date(baseTimeMs - i * 60000);
+          const exifDate = new Date(baseTimeMs - i * 2000);
           let finalBlob = null;
           let finalName = origItem.filename || `xhs_p${i + 1}.jpg`;
           if (srcBlob) {
