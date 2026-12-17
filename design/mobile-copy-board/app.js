@@ -1591,14 +1591,15 @@
         return;
       }
 
-      // 安卓端：先全量并发预加载进内存消除网速差异，再保持 350ms 快速间隔依次落盘
+      // 安卓端：先全量并发预加载进内存消除网速差异，再按倒序(末张->首张)以 350ms 间隔落盘，使第1张时间最新排在相册最前
       if (isAndroid) {
         if (items.length > 1) {
           showToast(`正在准备 ${items.length} 张图片，即将快速保存...`, 1500);
           await preloadImageFiles(items);
         }
+        const reversedItems = items.slice().reverse();
         await downloadItemsSequentially(
-          items,
+          reversedItems,
           `正在保存 ${items.length} 张图片，请留意浏览器下载通知或相册`
         );
         return;
