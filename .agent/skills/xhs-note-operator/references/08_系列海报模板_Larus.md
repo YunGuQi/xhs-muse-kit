@@ -23,6 +23,7 @@ Generate a cohesive series of {{张数}} vertical minimalist background posters,
 Series Theme: {{系列主题，如 情绪内耗四象限 / 性格城市四气场}}
 Unified Visual Style: {{风格母版，取自 gpt-image-2-style-library，包含材质、颗粒感、光影与主色调}}
 Layout Reserve: Keep clean negative space in the upper-left / center-left area ({{预留留白占比，默认 65%}}) for external Chinese typography overlay; margins >= 6% safe zone; avoid human front faces and medical/clinical symbols.
+Style-Specific Negative Constraints: {{风格专属负面约束，如 时尚几何风禁粗颗粒噪点 / 矿物艺术风保留颗粒禁平滑塑料感}}
 
 Per-Slide Visual Motif & Accent (keep exact same layout rhythm and texture across all slides, only swap the focal motif and accent tint):
 1. Slide 1: {{切片1名称}} — focal motif: {{视觉母题1}}, accent tint: {{强调色1}}
