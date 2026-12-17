@@ -9,7 +9,7 @@
 
 | 轨道 | 适用页位 | 生成路径 | 完成判据 |
 |---|---|---|---|
-| **轨 A：封面融合巨字直出** | **P1 封面**（或图模式四全套） | [`style-library.md`](../../gpt-image-2-style-library/references/style-library.md) 选风格 ➔ 套用 §二·A 模板生图直出 2~4 字中文主标题 + 英文副题 ➔ `xhs-html` 安全区叠同色系半透明细线角标（痛点问句 / 速测题数） | 画面仅含主标题（≤4 字）与一行英文书法，其余区域克制留白；角标清晰不抢主体 |
+| **轨 A：封面融合巨字直出** | **P1 封面**（或图模式四全套） | 按单篇内容自动从 [`style-library.md`](../../gpt-image-2-style-library/references/style-library.md) 及已收录的 `@MrLarus` 多风格中挑选母版 ➔ 套用 §二·A 模板生图直出简短中文主标题（副题按风格自由适配） ➔ `xhs-html` 安全区叠同色系半透明细线角标 | 画面仅含清晰主标题（建议 2~6 字）与匹配风格的极简副题/留白，无编号无糊字；角标不抢主体 |
 | **轨 B：内页同色系排版** | **P2~P5 内页**（题卡 / 观点） | 优先用 [`xhs-html`](../../../.agents/skills/xhs-html/SKILL.md) 取 P1 主色调直接排版；若需氛围底图则套用 §二·B 无字模板生图后叠字 | 题干、选项与补刀短句 100% 锐利可读；共用题卡时微调色调防同图判重 |
 
 ---
@@ -24,15 +24,15 @@
 Create a cohesive series of {{张数}} vertical editorial art posters, aspect ratio {{画幅，默认 3:4}}, crisp high-contrast aesthetics.
 
 Series Theme: {{系列主题，如 情绪内耗四切角 / 性格城市四气场}}
-Unified Visual Style: {{风格母版，取自 gpt-image-2-style-library，明确材质、光影、玻璃/水波质感与冷暖撞色}}
-Typography Rule: Render ONLY the large Chinese headline (2-4 characters) integrated organically into the lighting/material and ONE subtle line of handwritten English subtitle beneath it. Keep all other areas clean with generous negative space; keep margins >= 6% safe zone; omit any page numbers, serial badges, tiny body text, watermarks, or human front faces.
+Unified Visual Style: {{风格母版，按单篇内容从 gpt-image-2-style-library 与 @MrLarus 多风格中自动适配，每篇不重样，明确材质、光影与色彩关系}}
+Typography Rule: Render ONLY a bold, crisp Chinese headline (concise, typically 2-6 characters) integrated organically into the visual style, plus an optional subtitle ({{副题形态：英文手写 / 简短中文副句 / 无副题留白，完全跟随所选风格自动决定}}). Keep generous negative space and >= 6% safe margins; keep the surface free of page numbers, serial badges, tiny body text, watermarks, or human front faces.
 Style-Specific Negative Constraints: {{风格专属负面约束，如 时尚几何风保持丝滑光面无颗粒 / 矿物艺术风保留质感无塑料感}}
 
 Per-Slide Subject & Headline:
-1. Slide 1: Chinese headline "{{主标题1}}" | English subtitle "{{英文副题1}}" | focal motif: {{视觉母题1}} | accent tint: {{强调色1}}
-2. Slide 2: Chinese headline "{{主标题2}}" | English subtitle "{{英文副题2}}" | focal motif: {{视觉母题2}} | accent tint: {{强调色2}}
-3. Slide 3: Chinese headline "{{主标题3}}" | English subtitle "{{英文副题3}}" | focal motif: {{视觉母题3}} | accent tint: {{强调色3}}
-4. Slide 4: Chinese headline "{{主标题4}}" | English subtitle "{{英文副题4}}" | focal motif: {{视觉母题4}} | accent tint: {{强调色4}}
+1. Slide 1: Chinese headline "{{主标题1}}" | Optional subtitle "{{副题1，可留空}}" | focal motif: {{视觉母题1}} | accent tint: {{强调色1}}
+2. Slide 2: Chinese headline "{{主标题2}}" | Optional subtitle "{{副题2，可留空}}" | focal motif: {{视觉母题2}} | accent tint: {{强调色2}}
+3. Slide 3: Chinese headline "{{主标题3}}" | Optional subtitle "{{副题3，可留空}}" | focal motif: {{视觉母题3}} | accent tint: {{强调色3}}
+4. Slide 4: Chinese headline "{{主标题4}}" | Optional subtitle "{{副题4，可留空}}" | focal motif: {{视觉母题4}} | accent tint: {{强调色4}}
 ```
 
 ### B. 无字氛围底图模板（轨 B 内页垫底 / 纯叠字备选）
