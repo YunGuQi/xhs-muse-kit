@@ -9,7 +9,7 @@
 
 | 轨道 | 适用页位 | 生成路径 | 完成判据 |
 |---|---|---|---|
-| **轨 A：封面融合巨字直出** | **P1 封面**（或图模式四全套） | 按单篇内容自动从 [`style-library.md`](../../gpt-image-2-style-library/references/style-library.md) 及已收录的 `@MrLarus` 多风格中挑选母版 ➔ 套用 §二·A 模板生图直出简短中文主标题（副题按风格自由适配） ➔ `xhs-html` 安全区叠同色系半透明细线角标 | 画面仅含清晰主标题（建议 2~6 字）与匹配风格的极简副题/留白，无编号无糊字；角标不抢主体 |
+| **轨 A：封面融合巨字直出** | **P1 封面**（或图模式四全套） | 按单篇内容自动从 [`style-library.md`](../../gpt-image-2-style-library/references/style-library.md) 及 `@MrLarus` 原版多风格中挑选母版 ➔ **完整保留原版构图细节、引导线与丰富装饰层次**，仅替换中文主标题与测试主题直出 ➔ `xhs-html` 安全区叠同色系半透明细线角标 | 中文主标题清晰醒目，整体保留杂志海报级视觉丰富度与光影层次；角标不抢主体 |
 | **轨 B：内页同色系排版** | **P2~P5 内页**（题卡 / 观点） | 优先用 [`xhs-html`](../../../.agents/skills/xhs-html/SKILL.md) 取 P1 主色调直接排版；若需氛围底图则套用 §二·B 无字模板生图后叠字 | 题干、选项与补刀短句 100% 锐利可读；共用题卡时微调色调防同图判重 |
 
 ---
@@ -24,8 +24,8 @@
 Create a cohesive series of {{张数}} vertical editorial art posters, aspect ratio {{画幅，默认 3:4}}, crisp high-contrast aesthetics.
 
 Series Theme: {{系列主题，如 情绪内耗四切角 / 性格城市四气场}}
-Unified Visual Style: {{风格母版，按单篇内容从 gpt-image-2-style-library 与 @MrLarus 多风格中自动适配，每篇不重样，明确材质、光影与色彩关系}}
-Typography Rule: Render ONLY a bold, crisp Chinese headline (concise, typically 2-6 characters) integrated organically into the visual style, plus an optional subtitle ({{副题形态：英文手写 / 简短中文副句 / 无副题留白，完全跟随所选风格自动决定}}). Keep generous negative space and >= 6% safe margins; keep the surface free of page numbers, serial badges, tiny body text, watermarks, or human front faces.
+Unified Visual Style: {{风格母版，完整保留 @MrLarus 或 gpt-image-2-style-library 原版提示词的材质、光影、玻璃/水波质感、冷暖撞色、几何引导线与装饰排版细节}}
+Typography & Richness Rule: Integrate a bold, crisp Chinese headline (concise, typically 2-6 characters) organically into the visual style, preserving full editorial poster richness—layered secondary typography ({{副题与装饰排版，如手写英文/中文短句/细线角标与引导线}}), depth of field, and atmospheric micro-details. Keep >= 6% safe margins and keep the surface free of watermarks or human front faces.
 Style-Specific Negative Constraints: {{风格专属负面约束，如 时尚几何风保持丝滑光面无颗粒 / 矿物艺术风保留质感无塑料感}}
 
 Per-Slide Subject & Headline:
