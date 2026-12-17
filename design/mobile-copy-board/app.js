@@ -1520,12 +1520,115 @@
     el.lightboxModal.style.display = 'none';
   }
 
-  async function downloadImageBlob(url, filename) {
-    if (!url) return;
+  function formatExifDate(date) {
+    const d = date instanceof Date ? date : new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}:${pad(d.getMonth() + 1)}:${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  }
+
+  // 构造标准 JEITA EXIF APP1 二进制头（Big-Endian），写入 DateTime / DateTimeOriginal / DateTimeDigitized
+  function injectJpegExifDateTime(jpegBuffer, date) {
+    const src = new Uint8Array(jpegBuffer);
+    if (src.length < 4 || src[0] !== 0xff || src[1] !== 0xd8) {
+      return new Blob([src], { type: 'image/jpeg' });
+    }
+    const dtStr = formatExifDate(date);
+    const app1 = new Uint8Array(118);
+    const view = new DataView(app1.buffer);
+    app1[0] = 0xff;
+    app1[1] = 0xe1;
+    view.setUint16(2, 116, false);
+    app1[4] = 0x45; app1[5] = 0x78; app1[6] = 0x69; app1[7] = 0x66; app1[8] = 0x00; app1[9] = 0x00;
+
+    const tiffStart = 10;
+    app1[tiffStart] = 0x4d; app1[tiffStart + 1] = 0x4d; // MM Big-Endian
+    view.setUint16(tiffStart + 2, 0x002a, false);
+    view.setUint32(tiffStart + 4, 8, false);
+
+    // IFD0 at offset 8
+    const ifd0 = tiffStart + 8;
+    view.setUint16(ifd0, 2, false);
+    view.setUint16(ifd0 + 2, 0x0132, false); // DateTime
+    view.setUint16(ifd0 + 4, 2, false);
+    view.setUint32(ifd0 + 6, 20, false);
+    view.setUint32(ifd0 + 10, 38, false);
+
+    view.setUint16(ifd0 + 14, 0x8769, false); // ExifIFDPointer
+    view.setUint16(ifd0 + 16, 4, false);
+    view.setUint32(ifd0 + 18, 1, false);
+    view.setUint32(ifd0 + 22, 58, false);
+    view.setUint32(ifd0 + 26, 0, false);
+
+    for (let i = 0; i < 19; i++) {
+      app1[tiffStart + 38 + i] = dtStr.charCodeAt(i);
+    }
+    app1[tiffStart + 57] = 0;
+
+    // ExifIFD at offset 58
+    const exifIfd = tiffStart + 58;
+    view.setUint16(exifIfd, 2, false);
+    view.setUint16(exifIfd + 2, 0x9003, false); // DateTimeOriginal
+    view.setUint16(exifIfd + 4, 2, false);
+    view.setUint32(exifIfd + 6, 20, false);
+    view.setUint32(exifIfd + 10, 88, false);
+
+    view.setUint16(exifIfd + 14, 0x9004, false); // DateTimeDigitized
+    view.setUint16(exifIfd + 16, 2, false);
+    view.setUint32(exifIfd + 18, 20, false);
+    view.setUint32(exifIfd + 22, 88, false);
+    view.setUint32(exifIfd + 26, 0, false);
+
+    for (let i = 0; i < 19; i++) {
+      app1[tiffStart + 88 + i] = dtStr.charCodeAt(i);
+    }
+    app1[tiffStart + 107] = 0;
+
+    // 跳过原图可能自带的 APP1 段，把新 APP1 插在 SOI (FF D8) 后
+    let pos = 2;
+    while (pos + 4 <= src.length && src[pos] === 0xff && src[pos + 1] === 0xe1) {
+      const segLen = (src[pos + 2] << 8) | src[pos + 3];
+      if (segLen < 2) break;
+      pos += 2 + segLen;
+    }
+    return new Blob([src.slice(0, 2), app1, src.slice(pos)], { type: 'image/jpeg' });
+  }
+
+  async function convertBlobToExifJpeg(blob, exifDate) {
+    if (!blob) return null;
+    try {
+      const objUrl = URL.createObjectURL(blob);
+      const img = await new Promise((resolve, reject) => {
+        const elImg = new Image();
+        elImg.onload = () => resolve(elImg);
+        elImg.onerror = reject;
+        elImg.src = objUrl;
+      });
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalWidth || img.width;
+      canvas.height = img.naturalHeight || img.height;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0);
+      URL.revokeObjectURL(objUrl);
+
+      const jpegBlob = await new Promise((resolve) =>
+        canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.95)
+      );
+      if (!jpegBlob) return blob;
+      const buf = await jpegBlob.arrayBuffer();
+      return injectJpegExifDateTime(buf, exifDate);
+    } catch (_) {
+      return blob;
+    }
+  }
+
+  async function downloadImageBlob(url, filename, prebuiltBlob) {
+    if (!url && !prebuiltBlob) return;
     try {
       const fname = filename || 'xhs_slice.png';
-      // 优先复用内存缓存 File，消除批量下载时的网络耗时竞速
-      let blob = readyImageFileMap.get(`${url}::${fname}`) || null;
+      // 优先复用传入的已加工 Blob 或内存缓存 File，消除批量下载时的网络耗时竞速
+      let blob = prebuiltBlob || readyImageFileMap.get(`${url}::${fname}`) || null;
       if (!blob) {
         showToast('正在准备下载图片...', 1000);
         const resp = await fetch(url);
@@ -1570,7 +1673,7 @@
   async function downloadItemsSequentially(items, toastText) {
     showToast(toastText || `正在下载 ${items.length} 张图片...`, 1800);
     for (let i = 0; i < items.length; i++) {
-      await downloadImageBlob(items[i].url, items[i].filename);
+      await downloadImageBlob(items[i].url, items[i].filename, items[i].blob || null);
       if (i < items.length - 1) {
         await new Promise((r) => setTimeout(r, 350));
       }
@@ -1591,16 +1694,35 @@
         return;
       }
 
-      // 安卓端：先全量并发预加载进内存消除网速差异，再按倒序(末张->首张)以 350ms 间隔落盘，使第1张时间最新排在相册最前
+      // 安卓端：转高清 JPG 并写入递减 1 分钟 EXIF 拍摄时间（P1 最新），再倒序(末张->首张)落盘锁死相册与小红书选图顺序
       if (isAndroid) {
-        if (items.length > 1) {
-          showToast(`正在准备 ${items.length} 张图片，即将快速保存...`, 1500);
-          await preloadImageFiles(items);
+        showToast(`正在为 ${items.length} 张图写入排序时间，请稍候...`, 2000);
+        const loadedFiles = await preloadImageFiles(items);
+        const baseTimeMs = Date.now();
+        const jpgItems = [];
+        for (let i = 0; i < items.length; i++) {
+          const origItem = items[i];
+          const srcBlob =
+            loadedFiles[i] ||
+            readyImageFileMap.get(`${origItem.url}::${origItem.filename}`) ||
+            null;
+          const exifDate = new Date(baseTimeMs - i * 60000);
+          let finalBlob = null;
+          let finalName = origItem.filename || `xhs_p${i + 1}.jpg`;
+          if (srcBlob) {
+            finalBlob = await convertBlobToExifJpeg(srcBlob, exifDate);
+            finalName = finalName.replace(/\.png$/i, '.jpg');
+          }
+          jpgItems.push({
+            url: origItem.url,
+            filename: finalName,
+            blob: finalBlob,
+          });
         }
-        const reversedItems = items.slice().reverse();
+        const reversedItems = jpgItems.slice().reverse();
         await downloadItemsSequentially(
           reversedItems,
-          `正在保存 ${items.length} 张图片，请留意浏览器下载通知或相册`
+          `正在按顺序保存 ${jpgItems.length} 张图片，请留意相册/下载通知`
         );
         return;
       }
