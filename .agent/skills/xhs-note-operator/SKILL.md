@@ -28,7 +28,7 @@ description: 小红书图文笔记与卡片生产线。触发：小红书图文�
 3. **分流制作（文案 + 3:4 HTML）**：
    - **图模式一（观点卡片流）**：调用 [`space-xhs-writer`](../../.agents/skills/space-xhs-writer/SKILL.md) 提炼卡片图内文案 + [`space-xhs-title`](../../.agents/skills/space-xhs-title/SKILL.md) 写标题 ➔ 调用 [`xhs-html`](../../.agents/skills/xhs-html/SKILL.md) 排为 1080×1440 多页 HTML，发布正文按 [`references/07_图片版规范.md`](references/07_图片版规范.md) 只写 1 句与标题关联的有梗短句。
    - **图模式二（一图一题互动流）**：按 [`references/07_图片版规范.md`](references/07_图片版规范.md) §二 生成换词悬念首图或争议首题卡、逐题互动 HTML 及极简短文案。
-   - **图模式三（轻量盲选留白流）**：按 [`references/07_图片版规范.md`](references/07_图片版规范.md) §三 生成痛点盲选封面、短题互动 HTML、末页留白与极简短文案。
+   - **图模式三（轻量盲选留白流）**：按 [`references/07_图片版规范.md`](references/07_图片版规范.md) §三 生成可认领大词+轻共鸣封面、短题互动 HTML、末页留白与极简短文案。
    - **图模式四（系列海报情绪流）**：按 [`references/07_图片版规范.md`](references/07_图片版规范.md) §四 结合 [`gpt-image-2-style-library`](../gpt-image-2-style-library/SKILL.md) 与 [`references/08_系列海报模板_Larus.md`](references/08_系列海报模板_Larus.md) 出无字系列底图，再用 `xhs-html` 叠字排版并配 1 句有梗短文案。
 4. **导出 PNG**：按 [`references/07_图片版规范.md`](references/07_图片版规范.md) §五 执行渲染校验：
    ```bash
@@ -67,6 +67,9 @@ description: 小红书图文笔记与卡片生产线。触发：小红书图文�
      - `destiny-lover`：命定恋人测试
      - `city`：性格城市匹配测试
      - `love-species`：恋爱物种分析
+6. **能量与合规自检（机审 + 人工，交付前必过）**：
+   - **机审伤口词与医疗词**：对图片版文案执行轻量扫描 `node ".agent/skills/xhs-note-operator/scripts/refine-notes.js" --file "<路径>" --image-words`，校验标题、封面及大词是否命中伤口词黑名单或临床医疗/封杀词（不触发文字版字数与封面行数门禁）。
+   - **人工核对 4 项**：① 封面巨字/内页大词/标题主词是否 100% 为可认领状态（禁止伤口词作大词）；② 痛点是否仅在钩子句轻共鸣且至多 1 个词；③ 同批深暗底色封面占比是否 `≤ 1/2` 且文件头已注明明暗与能量分布；④ 同批是否冷暖明暗交错、未跨篇复用同一底图调色充数，且保留了账号统一视觉锚点。
 
 ---
 

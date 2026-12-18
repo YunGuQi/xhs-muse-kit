@@ -34,6 +34,79 @@ const RISKY_ENDING_ACTIONS = ['放钥匙', '合上电脑', '戴上耳机'];
 // 机械假动作谢幕封杀池（硬阻断）：严禁脱离语境挂假动作补丁
 const CLICHE_CURTAIN_CALLS = /(?:按灭手机|熄灯翻身|关掉台灯|关灯睡觉|熄灯睡觉|端起杯子喝茶|回家睡觉|倒头就睡|合上电脑回家|起身关灯|放下手机睡觉|翻身闭眼|躺平睡觉)/;
 
+// 图片版伤口词黑名单（严禁用作封面巨字、内页大词与标题主词）
+const IMAGE_WOUND_BLACKLIST = ['困住', '窒息', '咽下', '漏气', '装睡', '崩溃', '发烂', '内耗死了'];
+
+/**
+ * 轻量图片版词表审查：仅检查伤口词黑名单（封面/标题/大词）及临床医疗词/封杀词，
+ * 绝不触发文字版的字数、封面行数或标签格式门禁。
+ * @param {string} content 文案文件内容
+ * @returns {{ pass: boolean, hits: Array<{ line: number, category: string, word: string, text: string }> }}
+ */
+function checkImageWords(content) {
+  const hits = [];
+  const lines = String(content || '').split(/\r?\n/);
+  const medicalAndBanWords = [
+    ...(SD.REDLINE_WORDS.医疗词 || []),
+    ...(SD.REDLINE_WORDS.封杀词 || []),
+  ];
+
+  let inVisualTitleZone = false;
+  let inTextBlock = false;
+  let textBlockLineIndex = 0;
+
+  lines.forEach((rawLine, idx) => {
+    const trimmed = rawLine.trim();
+
+    if (/^```/.test(trimmed)) {
+      inTextBlock = !inTextBlock;
+      textBlockLineIndex = 0;
+      if (!inTextBlock) inVisualTitleZone = false;
+      return;
+    }
+
+    if (inTextBlock) {
+      textBlockLineIndex += 1;
+    }
+
+    // 跳过 Markdown 引用与标题注释元信息行
+    if (!trimmed || trimmed.startsWith('>') || trimmed.startsWith('#')) {
+      return;
+    }
+
+    // 判断当前是否进入视觉主词区（封面/标题/巨字/大词/主词），遇到正文/标签/钩子区退出
+    if (/^【?(封面|标题|巨字|大词|主词|内页大词)/.test(trimmed) || /^\[(封面|标题|巨字|大词|主词|内页大词)/.test(trimmed)) {
+      inVisualTitleZone = true;
+    } else if (/^【?(正文|标签|钩子|互动|说明|配图)/.test(trimmed) || /^\[(正文|标签|钩子|互动|说明|配图)/.test(trimmed)) {
+      inVisualTitleZone = false;
+    }
+
+    // 1. 医疗临床词与商业封杀词（全文非注释行通用拦截）
+    medicalAndBanWords.forEach((word) => {
+      if (trimmed.includes(word)) {
+        hits.push({ line: idx + 1, category: '医疗/封杀红线词', word, text: trimmed });
+      }
+    });
+
+    // 2. 伤口词黑名单（仅拦截封面/标题/大词区及代码块前 3 行，允许问号结尾的轻共鸣钩子）
+    const isVisualAnchorLine =
+      inVisualTitleZone ||
+      (inTextBlock && textBlockLineIndex <= 3) ||
+      /(封面|标题|巨字|大词|主词)[：:]/.test(trimmed);
+    const isHookQuestion = /[?？]$/.test(trimmed);
+
+    if (isVisualAnchorLine && !isHookQuestion) {
+      IMAGE_WOUND_BLACKLIST.forEach((word) => {
+        if (trimmed.includes(word)) {
+          hits.push({ line: idx + 1, category: '伤口词黑名单', word, text: trimmed });
+        }
+      });
+    }
+  });
+
+  return { pass: hits.length === 0, hits };
+}
+
 // 做作假文艺高危词库（硬阻断）：严禁无病呻吟与虚假摆拍，须转向小红书真实人话流
 const PRETENTIOUS_CLICHE_WORDS = /(?:泡脚桶|深夜泡脚|泡脚桶热气|热气腾腾的泡脚桶|剪黄叶|窗台绿萝|工位绿萝|浇透水|给绿萝浇水|看晚霞|街角看晚霞|独自看晚霞|晚霞吹风|冷风吹在脸上|吹冷风|砂锅热汤面|香薰蜡烛|划火柴|黑胶唱片|沙沙底噪)/;
 
@@ -1124,9 +1197,10 @@ function runCli() {
 
   const FILE = arg('--file');
   const AUTO_FIX = has('--fix');
+  const IMAGE_WORDS_MODE = has('--image-words');
 
   if (!FILE) {
-    console.error('用法: node "…/refine-notes.js" --file <文件路径> [--fix]');
+    console.error('用法: node "…/refine-notes.js" --file <文件路径> [--fix] [--image-words]');
     process.exit(1);
   }
 
@@ -1137,6 +1211,21 @@ function runCli() {
   }
 
   let content = fs.readFileSync(filePath, 'utf8');
+
+  // 图片版轻量词表扫描开关：仅查伤口词黑名单与医疗/封杀词，不走文字版字数与行数门禁
+  if (IMAGE_WORDS_MODE) {
+    console.log(`\n🔍 图片版轻量词表检查: ${path.basename(filePath)}`);
+    const imgResult = checkImageWords(content);
+    if (!imgResult.pass) {
+      console.error(`❌ 命中 ${imgResult.hits.length} 处图片版禁忌词：`);
+      imgResult.hits.forEach((h) => {
+        console.error(`   - 第 ${h.line} 行 [${h.category}]「${h.word}」 -> ${h.text}`);
+      });
+      process.exit(1);
+    }
+    console.log(`🎉 图片版轻量词表检查通过（0 命中伤口词黑名单/医疗词/封杀词）！\n`);
+    process.exit(0);
+  }
 
   console.log(`\n🔍 开始全面合规与真实性审查: ${path.basename(filePath)} (模式: ${AUTO_FIX ? '自愈修复+核验' : '仅核验'})`);
 
@@ -1652,5 +1741,7 @@ module.exports = {
   SHUANGWEN_KEYWORDS,
   PRETENTIOUS_CLICHE_WORDS,
   POPUP_TEST_INSERTION_REGEX,
+  IMAGE_WOUND_BLACKLIST,
+  checkImageWords,
   runCli,
 };
