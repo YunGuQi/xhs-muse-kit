@@ -60,6 +60,7 @@ description: 小红书图文笔记与卡片生产线。触发：小红书图文�
           --file <文案.md路径> --test <testId> --card city1212b07 --only images --cards-dir "design/mobile-copy-board/data/<testId>/xhs-cards"
         ```
      5. **图片哈希跳过说明**：默认全量与 `--only images` 都会先调服务端 `/copy-api/check-hashes` 比对 sha256，未变跳过、仅传变化的；如需强行重传可追加 `--force-images`。
+     6. **重推前必查已发状态（防误改已发篇）**：公开可读接口 `GET https://test.mutong-xhs.top/copy-api/published` 返回全账号最新已发记录（格式 `{ ok, records }`，key 为 `<testId>__<批次id>__<cardId>`）；批量整改或局部重推前先查询该接口，**仅改未发卡片，避免误覆已发线上记录**。
    - **各测试 `testId` 对照表**（多测合集未特别指定时默认合并推 `all-matrix`；单测专批按对应 `testId` 推送）：
      - `all-matrix`：总测试（四测/跨测混编）
      - `family-origin`：大女主觉醒测试
