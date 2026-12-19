@@ -37,9 +37,18 @@ const CLICHE_CURTAIN_CALLS = /(?:按灭手机|熄灯翻身|关掉台灯|关灯�
 // 图片版伤口词黑名单（严禁用作封面巨字、内页大词与标题主词）
 const IMAGE_WOUND_BLACKLIST = ['困住', '窒息', '咽下', '漏气', '装睡', '崩溃', '发烂', '内耗死了'];
 
+// 图片版固定动作换资源诱导黑名单（严禁在图内文案、正文与置顶首评出现）
+const IMAGE_INDUCE_PATTERNS = [
+  { label: '诱导扣字母/序号', regex: /扣.{0,8}(?:字母|答案|解析|序号|数字|选项)/ },
+  { label: '评论区固定动作诱导', regex: /评论区.{0,8}(?:扣|留字母|打字母|回复.{0,4}(?:看|领|对|拿))/ },
+  { label: '互动换取资源诱导', regex: /(?:扣|回复|关注|收藏|点赞).{0,10}(?:看|领|获取|对|解锁).{0,6}(?:解析|答案|结果|资料|模板)/ },
+  { label: '艾特点点固定指令', regex: /@点点.{0,12}(?:扣|字母|对答案|看解析)/ },
+  { label: '置顶兑现简版解析', regex: /置顶.{0,8}(?:有|看|领|对).{0,4}简版解析/ },
+];
+
 /**
- * 轻量图片版词表审查：仅检查伤口词黑名单（封面/标题/大词）及临床医疗词/封杀词，
- * 绝不触发文字版的字数、封面行数或标签格式门禁。
+ * 轻量图片版词表审查：检查伤口词黑名单（封面/标题/大词）、临床医疗词/封杀词，
+ * 以及图内/正文/置顶首评中的固定动作换解析诱导话术；绝不触发文字版的字数与封面行数门禁。
  * @param {string} content 文案文件内容
  * @returns {{ pass: boolean, hits: Array<{ line: number, category: string, word: string, text: string }> }}
  */
@@ -69,8 +78,32 @@ function checkImageWords(content) {
       textBlockLineIndex += 1;
     }
 
-    // 跳过 Markdown 引用与标题注释元信息行
-    if (!trimmed || trimmed.startsWith('>') || trimmed.startsWith('#')) {
+    if (!trimmed || trimmed.startsWith('#')) {
+      return;
+    }
+
+    const isPinnedCommentLine = /^>\s*\*{0,2}(?:置顶首评|首评)\*{0,2}[：:]/.test(trimmed);
+
+    // 跳过普通 Markdown 引用元信息行，但保留置顶首评行用于诱导与红线审查
+    if (trimmed.startsWith('>') && !isPinnedCommentLine) {
+      return;
+    }
+
+    // 1. 固定动作换解析诱导话术排查（覆盖图内文案、正文与置顶首评）
+    IMAGE_INDUCE_PATTERNS.forEach(({ label, regex }) => {
+      const m = trimmed.match(regex);
+      if (m) {
+        hits.push({ line: idx + 1, category: `诱导交换话术(${label})`, word: m[0], text: trimmed });
+      }
+    });
+
+    if (isPinnedCommentLine) {
+      // 置顶首评也需检查医疗/封杀词，但不走封面/大词伤口词逻辑
+      medicalAndBanWords.forEach((word) => {
+        if (trimmed.includes(word)) {
+          hits.push({ line: idx + 1, category: '医疗/封杀红线词', word, text: trimmed });
+        }
+      });
       return;
     }
 
@@ -81,14 +114,14 @@ function checkImageWords(content) {
       inVisualTitleZone = false;
     }
 
-    // 1. 医疗临床词与商业封杀词（全文非注释行通用拦截）
+    // 2. 医疗临床词与商业封杀词（全文非注释行通用拦截）
     medicalAndBanWords.forEach((word) => {
       if (trimmed.includes(word)) {
         hits.push({ line: idx + 1, category: '医疗/封杀红线词', word, text: trimmed });
       }
     });
 
-    // 2. 伤口词黑名单（仅拦截封面/标题/大词区及代码块前 3 行，允许问号结尾的轻共鸣钩子）
+    // 3. 伤口词黑名单（仅拦截封面/标题/大词区及代码块前 3 行，允许问号结尾的轻共鸣钩子）
     const isVisualAnchorLine =
       inVisualTitleZone ||
       (inTextBlock && textBlockLineIndex <= 3) ||
@@ -1742,6 +1775,7 @@ module.exports = {
   PRETENTIOUS_CLICHE_WORDS,
   POPUP_TEST_INSERTION_REGEX,
   IMAGE_WOUND_BLACKLIST,
+  IMAGE_INDUCE_PATTERNS,
   checkImageWords,
   runCli,
 };
