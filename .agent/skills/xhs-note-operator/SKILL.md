@@ -61,6 +61,7 @@ description: 小红书图文笔记与卡片生产线。触发：小红书图文�
         ```
      5. **图片哈希跳过说明**：默认全量与 `--only images` 都会先调服务端 `/copy-api/check-hashes` 比对 sha256，未变跳过、仅传变化的；如需强行重传可追加 `--force-images`。
      6. **重推前必查已发状态（防误改已发篇）**：公开可读接口 `GET https://test.mutong-xhs.top/copy-api/published` 返回全账号最新已发记录（格式 `{ ok, records }`，key 为 `<testId>__<批次id>__<cardId>`）；批量整改或局部重推前先查询该接口，**仅改未发卡片，避免误覆已发线上记录**。
+     7. **远程删除批次接口（带鉴权）**：需从复制板清理指定测试下的多余批次时，可调用 `POST` 或 `DELETE https://test.mutong-xhs.top/copy-api/delete`（`Authorization: Bearer $COPY_BOARD_TOKEN`，JSON 体 `{"testId":"<testId>","id":"<批次id>"}`），自动从 `index.json` 摘除、删对应 `.md` 及该批次独占的 `xhs-cards` 图片。
    - **各测试 `testId` 对照表**（多测合集未特别指定时默认合并推 `all-matrix`；单测专批按对应 `testId` 推送）：
      - `all-matrix`：总测试（四测/跨测混编）
      - `family-origin`：大女主觉醒测试
