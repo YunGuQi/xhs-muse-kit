@@ -37,6 +37,10 @@ const CLICHE_CURTAIN_CALLS = /(?:按灭手机|熄灯翻身|关掉台灯|关灯�
 // 图片版伤口词黑名单（严禁用作封面巨字、内页大词与标题主词）
 const IMAGE_WOUND_BLACKLIST = ['困住', '窒息', '咽下', '漏气', '装睡', '崩溃', '发烂', '内耗死了'];
 
+// 图片版擦边治愈词与书面产品术语拦截（2026-12-22 新增）
+const IMAGE_SOFT_MEDICAL_WORDS = ['愈合', '治我', '治愈'];
+const IMAGE_PRODUCT_TERM_REGEX = /[^\s，。！？、；：]{1,6}型恋人/;
+
 // 图片版固定动作换资源诱导黑名单（严禁在图内文案、正文与置顶首评出现）
 const IMAGE_INDUCE_PATTERNS = [
   { label: '诱导扣字母/序号', regex: /扣.{0,8}(?:字母|答案|解析|序号|数字|选项)/ },
@@ -114,12 +118,21 @@ function checkImageWords(content) {
       inVisualTitleZone = false;
     }
 
-    // 2. 医疗临床词与商业封杀词（全文非注释行通用拦截）
+    // 2. 医疗临床词、擦边治愈词与商业封杀词（全文非注释行通用拦截）
     medicalAndBanWords.forEach((word) => {
       if (trimmed.includes(word)) {
         hits.push({ line: idx + 1, category: '医疗/封杀红线词', word, text: trimmed });
       }
     });
+    IMAGE_SOFT_MEDICAL_WORDS.forEach((word) => {
+      if (trimmed.includes(word)) {
+        hits.push({ line: idx + 1, category: '擦边医疗/治愈词(请换生活表达)', word, text: trimmed });
+      }
+    });
+    const prodTermMatch = trimmed.match(IMAGE_PRODUCT_TERM_REGEX);
+    if (prodTermMatch) {
+      hits.push({ line: idx + 1, category: '书面产品术语(请译为口语外号)', word: prodTermMatch[0], text: trimmed });
+    }
 
     // 3. 伤口词黑名单（仅拦截封面/标题/大词区及代码块前 3 行，允许问号结尾的轻共鸣钩子）
     const isVisualAnchorLine =
@@ -1249,6 +1262,37 @@ function runCli() {
   if (IMAGE_WORDS_MODE) {
     console.log(`\n🔍 图片版轻量词表检查: ${path.basename(filePath)}`);
     const imgResult = checkImageWords(content);
+    // 补充检查全批问句收尾占比 (<= 1/4) 与图模式二单结果剧透预警
+    const cardBlocks = content.split(/\n(?=##\s+)/).filter((b) => /cardId=/.test(b));
+    let qEndingCount = 0;
+    const m2SpoilerWarnings = [];
+    cardBlocks.forEach((b, cIdx) => {
+      const mTb = b.match(/```text\s*\n([\s\S]*?)\n```/);
+      if (mTb) {
+        const bodyLines = mTb[1]
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter((l) => l && !l.startsWith('[封面]') && !l.startsWith('[标题]') && !l.startsWith('#'));
+        const bodyText = bodyLines.join(' ');
+        if (/[？?]\s*$/.test(bodyText)) qEndingCount++;
+        if (/模式=图模式二/.test(b) && /(?:选完我是|测完我是|果然是)/.test(bodyText) && !/(?:横跳|还是|之间)/.test(bodyText)) {
+          m2SpoilerWarnings.push(`第 ${cIdx + 1} 篇（图模式二）疑似剧透单一结果: ${bodyText}`);
+        }
+      }
+    });
+    if (cardBlocks.length >= 4 && qEndingCount > Math.ceil(cardBlocks.length / 4)) {
+      imgResult.hits.push({
+        line: 0,
+        category: '问句收尾超标',
+        word: `${qEndingCount}/${cardBlocks.length}篇问号结尾(上限<=1/4)`,
+        text: '请减少正文问句收尾',
+      });
+      imgResult.pass = false;
+    }
+    if (m2SpoilerWarnings.length > 0) {
+      console.warn('⚠️ 图模式二剧透预警（建议改为双结果站队）：');
+      m2SpoilerWarnings.forEach((w) => console.warn(`   - ${w}`));
+    }
     if (!imgResult.pass) {
       console.error(`❌ 命中 ${imgResult.hits.length} 处图片版禁忌词：`);
       imgResult.hits.forEach((h) => {
