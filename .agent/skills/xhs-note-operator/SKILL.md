@@ -25,11 +25,11 @@ description: 小红书图文笔记与卡片生产线。触发：小红书图文�
    - **交付范围**：是否导出 PNG 及同步手机复制板。
 2. **创作草稿（本阶段仅读 [`references/07_图片版规范.md`](references/07_图片版规范.md)）**：
    - 核对目标测试 `docs/测试画像.md` 与 `07` 中的真源路径指针，锁定真实结果名与原版题目。
-   - 严格遵循 `07` 的四条创作铁律与四模式定位完成文案与页面结构草稿（图模式四结合 [`gpt-image-2-style-library`](../gpt-image-2-style-library/SKILL.md) 与 [`references/08_系列海报模板_Larus.md`](references/08_系列海报模板_Larus.md)）。
+   - 严格遵循 `07` 的四条创作铁律与四模式定位完成文案与页面结构草稿。
 
 ### 阶段 2：渲染、机审与推板交付
 草稿确认后，**再按指针读取 [`references/09_图片版交付与脚本.md`](references/09_图片版交付与脚本.md)**：
-1. **排版与导图**：按 `09` 的页数规格、明暗能量配比与版式轮换要求，调用 [`space-xhs-writer`](../../.agents/skills/space-xhs-writer/SKILL.md) / [`space-xhs-title`](../../.agents/skills/space-xhs-title/SKILL.md) / [`xhs-html`](../../.agents/skills/xhs-html/SKILL.md) 制作并运行 `render_xhs.mjs` 导出 PNG。
+1. **排版与导图**：按 `09` 的页数规格、明暗能量配比与版式轮换要求，以 [`xhs-html`](../../.agents/skills/xhs-html/SKILL.md) 为主制作（按需选用 [`space-xhs-writer`](../../.agents/skills/space-xhs-writer/SKILL.md) / [`space-xhs-title`](../../.agents/skills/space-xhs-title/SKILL.md)；图模式四结合 [`gpt-image-2-style-library`](../gpt-image-2-style-library/SKILL.md) 与 [`references/08_系列海报模板_Larus.md`](references/08_系列海报模板_Larus.md)），并运行 `render_xhs.mjs` 导出 PNG。
 2. **机审过检**：运行 `refine-notes.js --file "<路径>" --image-words` 直至 0 违规全绿。
 3. **落盘与推板 (Gate 2)**：按账号落盘 `YYYY-MM-DD_<账号名>_发帖文案.md`，依 `09` 的 `upload-copy-board.mjs --mode image` 参数同步手机复制板并汇报验收。
 
@@ -44,7 +44,7 @@ description: 小红书图文笔记与卡片生产线。触发：小红书图文�
    - **产出路线**：发放率打底 / 人工指定结果 / 全量结果覆盖；
    - **执行体委派**：是否使用子代理执行文案编排。
 2. **创作草稿（本阶段仅读 [`references/10_文字版创作铁律.md`](references/10_文字版创作铁律.md)）**：
-   - 查阅目标测试 `docs/测试画像.md` 与 `10` 中的真源路径指针，提取品牌词、品类词、合法结果集、真实维度分值与官方金句。
+   - 查阅目标测试 `docs/测试画像.md` 与 `10` 中的真源路径指针，提取核心痛点、结果名、真实维度分值与官方金句。
    - 严格遵循 `10` 的四条核心规则逐篇起草文案。
 
 ### 阶段 2：格式化、机审与推板交付
