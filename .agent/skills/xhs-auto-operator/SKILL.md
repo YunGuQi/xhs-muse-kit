@@ -47,6 +47,7 @@ This is a 6-phase pipeline (Phase 0 ~ Phase 5).
 
 1. **Step 1: 策划与精算建模 (Plan)**
    - 调阅 `references/02_测试设计_1_策划与方案篇.md`，基于 `product_plan.md` 输出轻量测试方案。
+   - **Gate-1A 同步拍板**：在铺量写题前，先同步拍板 **3–5 道白描样题 + 全部零解码结果称号表**（逆向件同样走完整对齐，且由盲审员核查改写程度）。
    - 遵循 `references/02_测试设计_2_题库模型与结果分析精算规范.md` 设计等权题库、常模分位精算与 Golden 6-Pack 结果池。
    - **心理学模型注入**：必须调用 `marketing-psychology` 技能（利用损失厌恶、沉没成本、身份认同）打磨痛点与高情绪价值文案。
    - **门禁点**：经大哥拍板确认后方可进入下一步。
@@ -56,7 +57,7 @@ This is a 6-phase pipeline (Phase 0 ~ Phase 5).
 3. **Step 3: 执行体施工与全链路审查 (Execute & Review)**
    - **工单全量落盘后，须先询问大哥指定执行体**（严禁越级碰码）。
    - 实现体严格在子代理/新对话中实施，UI 遵循设计工程规范建立视觉层级与微交互。
-   - 实现体验收前严格对照 `references/02_测试设计_6_自检清单.md`（Layer 0 核心红线、Layer 1 商业闭环、Layer 2 算法仿真）逐条机器闸门自检通过。
+   - 实现体验收前严格对照 `references/02_测试设计_6_自检清单.md` 逐条自检，四轴类测试运行 `node .agent/skills/xhs-auto-operator/scripts/layer2_gate.mjs` 确认 `FAIL=0`（参数见 `--help`）。
    - **主对话只审不改**，按 AC 验收。
 4. **Completion criterion**: 全量工单实施完毕，本地运行测试绿灯，自检清单全绿无违规。PAUSE and wait for user approval at GATE.
 
