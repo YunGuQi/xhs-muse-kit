@@ -150,22 +150,25 @@ function checkSlotAndCoverage(branchName, questions, threshold, logs) {
     logs.push(`  ${ax.padEnd(4)} -> 槽位[A,B,C,D]=[${counts.join(',')}] (total=${total}) | 最高占比=${(ratio * 100).toFixed(1)}% | 极差=${diff} -> ${status}${note}`);
   }
 
-  // 单轴低分化结构检查（3:1 同向且极差小 -> 只 WARN 不熔断）
-  let lowDiffCount = 0;
+  // 单轴低分化结构检查（4:0 全同向 或 3:1 对极且极差<=2 -> 报具体题号+轴名，只 WARN 不熔断）
+  const lowDiffItems = [];
   for (const q of questions) {
     for (const ax of MAIN_AXES) {
       const vals = q.options.map((o) => o.scores[ax] || 0);
       const pos = vals.filter((v) => v > 0).length;
       const neg = vals.filter((v) => v < 0).length;
       const span = Math.max(...vals) - Math.min(...vals);
-      if ((pos === 3 || neg === 3) && span <= 2) lowDiffCount++;
+      const isAllSame = pos === 4 || neg === 4;
+      const isWeakOppose = ((pos === 3 && neg === 1) || (neg === 3 && pos === 1)) && span <= 2;
+      if (isAllSame || isWeakOppose) lowDiffItems.push(`${q.id}.${ax}`);
     }
   }
-  if (lowDiffCount > 0) {
-    logs.push(`  [结构分化度 WARN] 发现 ${lowDiffCount} 处单轴 3:1 低极差(<=2)选项，建议人工微调增强临界分化`);
+  if (lowDiffItems.length > 0) {
+    logs.push(`  [结构分化度 WARN] ${lowDiffItems.length} 处低分化选项 (${lowDiffItems.join(', ')})`);
     warnCount++;
   }
-  return { failCount, warnCount, matrix };
+  const activeAxes = MAIN_AXES.map((ax, idx) => (matrix[ax].reduce((a, b) => a + b, 0) >= 3 ? idx : -1)).filter((i) => i >= 0);
+  return { failCount, warnCount, matrix, activeAxes };
 }
 
 // 蒙特卡洛仿真
@@ -208,19 +211,14 @@ function simulateBranch(questions, results, samples, weights = null) {
   for (let d = 0; d < 4; d++) sd[d] = Math.sqrt(sd[d] / samples) || 1;
 
   const dist = new Map(results.map((r) => [r.key, 0]));
-  const absZPerAxis = [[], [], [], []];
+  const zList = [];
   for (const r of rawList) {
     const z = [0, 1, 2, 3].map((d) => (r[d] - mu[d]) / sd[d]);
-    for (let d = 0; d < 4; d++) absZPerAxis[d].push(Math.abs(z[d]));
+    zList.push(z);
     const matched = matchResult(z, results);
     dist.set(matched.key, (dist.get(matched.key) || 0) + 1);
   }
-  // 计算每轴 25% 临界分位数建议阈值
-  const p25Thresholds = absZPerAxis.map((arr) => {
-    arr.sort((a, b) => a - b);
-    return Number((arr[Math.floor(arr.length * 0.25)] || 0).toFixed(2));
-  });
-  return { mu, sd, dist, p25Thresholds };
+  return { mu, sd, dist, zList };
 }
 
 // GATE-E：定向极化探针（全选某轴正/负最大方向，验落点是否符合预期）
@@ -273,7 +271,7 @@ async function main() {
 
   const data = await loadXiyouFromTs(tsPath);
   const logs = [];
-  const report = { samples: args.samples, weights: args.weights, branches: {}, isolation: null, totalFails: 0 };
+  const report = { samples: args.samples, weights: args.weights, branches: {}, isolation: null, totalFails: 0, totalWarns: 0 };
 
   logs.push(`=== Layer 2 自动化质检硬闸 (samples=${args.samples}, weights=[${args.weights.join(',')}]) ===`);
   logs.push(`已加载《西游人格》真源：职场面 ${data.work.length} 题，恋爱面 ${data.love.length} 题，结果原型 ${data.results.length} 个`);
@@ -295,6 +293,7 @@ async function main() {
   for (const [label, questions] of [['职场工位面', data.work], ['恋爱情感面', data.love]]) {
     const gateA = checkSlotAndCoverage(label, questions, args.slotThreshold, logs);
     report.totalFails += gateA.failCount;
+    report.totalWarns += gateA.warnCount;
 
     const pure = simulateBranch(questions, data.results, args.samples, null);
     let deadCount = 0;
@@ -306,7 +305,13 @@ async function main() {
     }
     if (deadCount > 0) report.totalFails++;
     logs.push(`\n[GATE-C ${args.samples} 次纯随机 · ${label}] 死结果=${deadCount}, 越界=${outList.length}${outList.length ? ` (${outList.join(', ')})` : ''}`);
-    logs.push(`[临界双魂建议阈值(25%分位) · ${label}] ${MAIN_AXES.map((ax, idx) => `${ax}:|z|<${pure.p25Thresholds[idx]}`).join(' | ')}`);
+
+    // 联合双魂阈值：仅在有效轴(total>=3)上计算 min(|z|) 的 25% 分位数，并统计实际触发率
+    const active = gateA.activeAxes;
+    const minAbsZ = pure.zList.map((z) => Math.min(...active.map((d) => Math.abs(z[d])))).sort((a, b) => a - b);
+    const jointP25 = Number((minAbsZ[Math.floor(minAbsZ.length * 0.25)] || 0).toFixed(3));
+    const actualDualPct = ((minAbsZ.filter((v) => v <= jointP25).length / minAbsZ.length) * 100).toFixed(1);
+    logs.push(`[联合双魂阈值 · ${label}] 有效轴=[${active.map((d) => MAIN_AXES[d]).join(',')}] | min(|z|)<=${jointP25} (实际触发=${actualDualPct}%) | mu=[${pure.mu.map((v) => v.toFixed(2)).join(',')}] | sd=[${pure.sd.map((v) => v.toFixed(2)).join(',')}]`);
 
     // GATE-B 全选同槽位反作弊
     const sameSlotIds = new Set();
@@ -344,7 +349,7 @@ async function main() {
     };
   }
 
-  logs.push(`\n=== 汇总：FAIL=${report.totalFails} ===`);
+  logs.push(`\n=== 汇总：FAIL=${report.totalFails}, WARN=${report.totalWarns} ===`);
   if (args.json) {
     console.log(JSON.stringify(report, null, 2));
   } else {
