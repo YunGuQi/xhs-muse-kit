@@ -149,6 +149,22 @@ function checkSlotAndCoverage(branchName, questions, threshold, logs) {
     }
     logs.push(`  ${ax.padEnd(4)} -> 槽位[A,B,C,D]=[${counts.join(',')}] (total=${total}) | 最高占比=${(ratio * 100).toFixed(1)}% | 极差=${diff} -> ${status}${note}`);
   }
+
+  // 单轴低分化结构检查（3:1 同向且极差小 -> 只 WARN 不熔断）
+  let lowDiffCount = 0;
+  for (const q of questions) {
+    for (const ax of MAIN_AXES) {
+      const vals = q.options.map((o) => o.scores[ax] || 0);
+      const pos = vals.filter((v) => v > 0).length;
+      const neg = vals.filter((v) => v < 0).length;
+      const span = Math.max(...vals) - Math.min(...vals);
+      if ((pos === 3 || neg === 3) && span <= 2) lowDiffCount++;
+    }
+  }
+  if (lowDiffCount > 0) {
+    logs.push(`  [结构分化度 WARN] 发现 ${lowDiffCount} 处单轴 3:1 低极差(<=2)选项，建议人工微调增强临界分化`);
+    warnCount++;
+  }
   return { failCount, warnCount, matrix };
 }
 
@@ -192,12 +208,19 @@ function simulateBranch(questions, results, samples, weights = null) {
   for (let d = 0; d < 4; d++) sd[d] = Math.sqrt(sd[d] / samples) || 1;
 
   const dist = new Map(results.map((r) => [r.key, 0]));
+  const absZPerAxis = [[], [], [], []];
   for (const r of rawList) {
     const z = [0, 1, 2, 3].map((d) => (r[d] - mu[d]) / sd[d]);
+    for (let d = 0; d < 4; d++) absZPerAxis[d].push(Math.abs(z[d]));
     const matched = matchResult(z, results);
     dist.set(matched.key, (dist.get(matched.key) || 0) + 1);
   }
-  return { mu, sd, dist };
+  // 计算每轴 25% 临界分位数建议阈值
+  const p25Thresholds = absZPerAxis.map((arr) => {
+    arr.sort((a, b) => a - b);
+    return Number((arr[Math.floor(arr.length * 0.25)] || 0).toFixed(2));
+  });
+  return { mu, sd, dist, p25Thresholds };
 }
 
 // GATE-E：定向极化探针（全选某轴正/负最大方向，验落点是否符合预期）
@@ -283,6 +306,7 @@ async function main() {
     }
     if (deadCount > 0) report.totalFails++;
     logs.push(`\n[GATE-C ${args.samples} 次纯随机 · ${label}] 死结果=${deadCount}, 越界=${outList.length}${outList.length ? ` (${outList.join(', ')})` : ''}`);
+    logs.push(`[临界双魂建议阈值(25%分位) · ${label}] ${MAIN_AXES.map((ax, idx) => `${ax}:|z|<${pure.p25Thresholds[idx]}`).join(' | ')}`);
 
     // GATE-B 全选同槽位反作弊
     const sameSlotIds = new Set();
