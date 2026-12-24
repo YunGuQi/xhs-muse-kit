@@ -159,8 +159,9 @@ function checkSlotAndCoverage(branchName, questions, threshold, logs) {
       const neg = vals.filter((v) => v < 0).length;
       const span = Math.max(...vals) - Math.min(...vals);
       const isAllSame = pos === 4 || neg === 4;
+      const isOneSidedZero = ((pos >= 2 && neg === 0) || (neg >= 2 && pos === 0)) && span <= 2;
       const isWeakOppose = ((pos === 3 && neg === 1) || (neg === 3 && pos === 1)) && span <= 2;
-      if (isAllSame || isWeakOppose) lowDiffItems.push(`${q.id}.${ax}`);
+      if (isAllSame || isOneSidedZero || isWeakOppose) lowDiffItems.push(`${q.id}.${ax}`);
     }
   }
   if (lowDiffItems.length > 0) {
@@ -168,7 +169,7 @@ function checkSlotAndCoverage(branchName, questions, threshold, logs) {
     warnCount++;
   }
   const activeAxes = MAIN_AXES.map((ax, idx) => (matrix[ax].reduce((a, b) => a + b, 0) >= 3 ? idx : -1)).filter((i) => i >= 0);
-  return { failCount, warnCount, matrix, activeAxes };
+  return { failCount, warnCount, matrix, activeAxes, lowDiffItems };
 }
 
 // 蒙特卡洛仿真
@@ -346,6 +347,12 @@ async function main() {
       sameSlot: [...sameSlotIds],
       top3: top3.map(([k, c]) => ({ key: k, pct: Number(((c / args.samples) * 100).toFixed(2)) })),
       gateEFails,
+      activeAxes: active.map((d) => MAIN_AXES[d]),
+      jointP25,
+      actualDualPct: Number(actualDualPct),
+      mu: pure.mu.map((v) => Number(v.toFixed(4))),
+      sd: pure.sd.map((v) => Number(v.toFixed(4))),
+      lowDiffItems: gateA.lowDiffItems,
     };
   }
 
