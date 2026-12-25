@@ -48,7 +48,7 @@ This is a 6-phase pipeline (Phase 0 ~ Phase 5).
 1. **Step 1: 策划与精算建模 (Plan)**
    - 调阅 `references/02_测试设计_1_策划与方案篇.md`，基于 `product_plan.md` 输出轻量测试方案。
    - **Gate-1A 同步拍板**：在铺量写题前，先同步拍板 **3–5 道白描样题 + 全部零解码结果称号表**（逆向件同样走完整对齐，且由盲审员核查改写程度）。
-   - 遵循 `references/02_测试设计_2_题库模型与结果分析精算规范.md` 设计等权题库、常模分位精算与 Golden 6-Pack 结果池。
+   - 遵循 `references/02_测试设计_2_题库模型与结果分析精算规范.md` 设计多轴 `±1/±2` 题库（或声明 `scoring_model`）、仿真基准映射与 Golden 6-Pack 结果池。
    - **心理学模型注入**：必须调用 `marketing-psychology` 技能（利用损失厌恶、沉没成本、身份认同）打磨痛点与高情绪价值文案。
    - **门禁点**：经大哥拍板确认后方可进入下一步。
 2. **Step 2: 规约与工单拆解 (Spec & Tickets)**

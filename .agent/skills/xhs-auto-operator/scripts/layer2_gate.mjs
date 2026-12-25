@@ -219,7 +219,17 @@ function simulateBranch(questions, results, samples, weights = null) {
     const matched = matchResult(z, results);
     dist.set(matched.key, (dist.get(matched.key) || 0) + 1);
   }
-  return { mu, sd, dist, zList };
+  // 计算四主轴两两相关系数 r（|r|>0.7 触发区分效度 WARN）
+  const highCorrPairs = [];
+  for (let i = 0; i < 4; i++) {
+    for (let j = i + 1; j < 4; j++) {
+      let cov = 0;
+      for (const z of zList) cov += z[i] * z[j];
+      const r = cov / samples;
+      if (Math.abs(r) > 0.7) highCorrPairs.push(`${MAIN_AXES[i]}×${MAIN_AXES[j]}=${r.toFixed(2)}`);
+    }
+  }
+  return { mu, sd, dist, zList, highCorrPairs };
 }
 
 // GATE-E：定向极化探针（全选某轴正/负最大方向，验落点是否符合预期）
@@ -305,7 +315,10 @@ async function main() {
       if (pct < minPct || pct > maxPct) outList.push(`${key}:${pct.toFixed(1)}%`);
     }
     if (deadCount > 0) report.totalFails++;
+    if (outList.length > 0) report.totalWarns++;
+    if (pure.highCorrPairs.length > 0) report.totalWarns++;
     logs.push(`\n[GATE-C ${args.samples} 次纯随机 · ${label}] 死结果=${deadCount}, 越界=${outList.length}${outList.length ? ` (${outList.join(', ')})` : ''}`);
+    if (pure.highCorrPairs.length > 0) logs.push(`[轴间高相关 WARN] ${pure.highCorrPairs.join(', ')} (|r|>0.7)`);
 
     // 联合双魂阈值：仅在有效轴(total>=3)上计算 min(|z|) 的 25% 分位数，并统计实际触发率
     const active = gateA.activeAxes;
@@ -332,10 +345,10 @@ async function main() {
     if (!gateBPass) report.totalFails++;
     logs.push(`[GATE-B 全选同槽位反作弊 · ${label}] 落位去重=${sameSlotIds.size} (${[...sameSlotIds].join(', ')}) -> ${gateBPass ? 'PASS' : 'FAIL'}`);
 
-    // GATE-D 心智加权双峰仿真
+    // GATE-D 槽位偏倚仿真（按槽位 A/B/C/D 权重抽样）
     const weighted = simulateBranch(questions, data.results, args.samples, args.weights);
     const top3 = [...weighted.dist.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
-    logs.push(`[GATE-D ${args.samples} 次心智加权 · ${label}] Top3=${top3.map(([k, c]) => `${k}:${((c / args.samples) * 100).toFixed(1)}%`).join(' | ')}`);
+    logs.push(`[GATE-D ${args.samples} 次槽位偏倚仿真 · ${label}] Top3=${top3.map(([k, c]) => `${k}:${((c / args.samples) * 100).toFixed(1)}%`).join(' | ')}`);
 
     // GATE-E 定向极化探针
     const gateEFails = checkPolarization(label, questions, data.results, pure.mu, pure.sd, logs);
