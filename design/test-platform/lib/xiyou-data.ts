@@ -515,7 +515,7 @@ export const xiyouLoveQuestions: XiyouQuestion[] = [
     order: 17,
     text: '你们俩闹点小矛盾，对方转身就去跟家里人或哥们儿吐槽你，你会？',
     options: [
-      { id: 'xyl-q17-o1', text: '极其反感！当场定下两条人之间不许外人插嘴', scores: { F_R: 2, C_D: 1, H_E: -2, O_S: 2, Fric: 1, Shield: 1 } },
+      { id: 'xyl-q17-o1', text: '极其反感！当场定下两个人之间不许外人插嘴', scores: { F_R: 2, C_D: 1, H_E: -2, O_S: 2, Fric: 1, Shield: 1 } },
       { id: 'xyl-q17-o2', text: '他吐他的我吐我的，谁还没几个撑腰的朋友', scores: { F_R: -1, C_D: -2, H_E: 2, O_S: -2, Fric: -1, Shield: 2 } },
       { id: 'xyl-q17-o3', text: '觉得特别丢人委屈，担心别人怎么在背后看我', scores: { F_R: -2, C_D: 2, H_E: -1, O_S: 1, Fric: 2, Shield: -2 } },
       { id: 'xyl-q17-o4', text: '笑着敲打他两句，下次再乱说就罚请吃大餐', scores: { F_R: 1, C_D: -1, H_E: 2, O_S: -1, Fric: 0, Shield: 1 } },

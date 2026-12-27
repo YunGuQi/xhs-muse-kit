@@ -36,12 +36,14 @@
 1. **本地切片生成**：
    - 从原结果图（如 `assets/结果测试截图/02_r5_气场全开的六边形女王.png`，通常为 1074×4296）裁切 3:4 比例悬念片段（1074×1432），保存为 `assets/结果测试截图/cards/02_r5_slice.png`。
    - **纵向随机起始点**：使用 `python scripts/crop-slice.py <原图> <切片路径>`，在 `[0, H - target_h]` 中随机抽取 `start_y`。允许并鼓励文字行、段落或评语被腰斩切断，强化报告中段泄露的真实偷跑感与蔡加尼克心理缺口。
-2. **浏览器文件注入**：
-   - 启动本地临时微型 HTTP 服务或使用 base64 转换：
+2. **浏览器文件注入（本地绝对路径 CDP 直传，原本地图片服务已退役）**：
+   - 使用 Playwright/CDP 的 `DOM.setFileInputFiles`（直接传本地图片绝对路径数组），或通过脚本读取本地文件转为 Base64 构造 `DataTransfer` 注入 `input[type="file"]`：
      ```javascript
-     const res = await fetch('http://127.0.0.1:8768/02_r5_top_third.png');
-     const blob = await res.blob();
-     const file = new File([blob], '02_r5_top_third.png', { type: 'image/png' });
+     // 示例：使用 Base64/Uint8Array 构造 File 注入（具体由 draft-one-card.js 自动生成）
+     const byteChars = atob(base64Data);
+     const bytes = new Uint8Array(byteChars.length);
+     for (let i = 0; i < byteChars.length; i++) bytes[i] = byteChars.charCodeAt(i);
+     const file = new File([bytes], 'slice.png', { type: 'image/png' });
      const dt = new DataTransfer();
      dt.items.add(file);
      const fileInput = document.querySelector('input[type="file"][accept*="image"]');

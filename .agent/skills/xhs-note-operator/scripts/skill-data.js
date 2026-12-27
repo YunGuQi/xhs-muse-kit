@@ -35,8 +35,8 @@ const findRoot = (from) => {
 //   要按档分整活与 emoji），故迁到共用数据层。**本文件不判定任何东西，只放常量**。
 //
 // 真源与副本的关系（改一处必须同步另一处，没有工具再替你核对）：
-//   · 三个 0 词表真源 = `references/03_合规审查与自检.md` §二（读者面）+ §四 ❌ 区（医疗词）
-//   · MOOD_TABLE 真源 = `references/00_画像与档位.md` §2.4.1 的档位归属表
+//   · 三个 0 词表真源 = `references/02_合规审查与机审手册.md` §二
+//   · MOOD_TABLE 真源 = `references/00_测试画像与真源规范.md` §四 的档位归属表
 const PROD = ['第X页', '前半段', '后半段', '后半截', '翻到最后', '话术库'];
 const TERM = []; // AC4-2 解绑：解禁“测出/测完/测了”，支持测试闭环
 // 临床诊疗与病理词硬红线（严格排查脱敏、系统脱敏、确诊等医疗词，严禁误伤“心理/心理测试”合规品类词）
@@ -46,6 +46,14 @@ const BAN = [
   '敢不敢在评论区报个', '评论区报一下', '评论区报个', '赶紧去查查', '快去测测看吧',
   '低于60分', '快去测测看', '快去测', '快来测', '强烈推荐', '快去自测', '直达通道', '同款模板'
 ];
+// 完整版与店铺导流禁词（全打法通用硬阻断）
+const FULL_VERSION_BAN = [
+  '完整版', '看完整版', '要完整版', '领完整版', '完整版在',
+  '主页店铺', '店铺自取', '自取同款', '主页自取', '店铺入口',
+  '店铺链接', '直接下单', '戳主页下单', '私信领'
+];
+// 无常模伪百分位正则（仅扫描笔记封面、标题、正文、置顶首评，不扫真源数据）
+const PSEUDO_PERCENTILE_REGEX = /(?:\d{1,3}(?:\.\d+)?%\s*(?:匹配|契合|相似度)|匹配度\s*\d{1,3}%|全网前\s*\d{1,2}%|超越\s*\d{1,3}%|击败\s*\d{1,3}%|\d{1,3}%\s*的人都(?:选|测|是)|只有\s*\d{1,2}%\s*的人)/;
 const REDLINE_WORDS = { 产品词: PROD, 测试术语: TERM, 医疗词: MED, 封杀词: BAN };
 
 // 文风优化建议库（仅作灵感与参考提示，绝不作为机审阻断/判红门禁）
@@ -63,6 +71,7 @@ const MOOD_TABLE = [
   { test: '性格城市匹配', wild: ['自嘲', '反骨'], calm: ['认领', '向往'] },
   { test: '恋爱物种领养中心', wild: ['炸毛', '自嘲'], calm: ['撒娇', '破防'] },
   { test: '深度情绪内耗', wild: ['自嘲', '解气'], calm: ['摆烂', '认领'] },
+  { test: '西游人格生存图鉴', wild: ['反骨', '吐槽', '自嘲'], calm: ['认领'] },
 ];
 
 // 互动钩子词库（情绪轻叹 / 自然共情 / 清醒定调 / 强情绪破局钩子）：
@@ -306,7 +315,9 @@ const parseProfile = (file) => {
   const dataSource = strip(cell('数据源文件'));
   const resultCount = Number((strip(cell('结果数')).match(/\d+/) || [0])[0]) || 0;
   const brandTag = strip(cell('#位1 品牌词'));
-  const categoryTag = strip(cell('#位2 品类词'));
+  const categoryTagRaw = strip(cell('#位2 品类词'));
+  const categoryTags = list(cell('#位2 品类词'));
+  const categoryTag = categoryTags[0] || categoryTagRaw;
   const moods = list(cell('情绪四档'));
   const tone = strip(cell('口音基调'));
   const fields = strip(cell('独有素材字段')).split(/[\/、]/).map((s) => s.trim()).filter(Boolean);
@@ -347,7 +358,7 @@ const parseProfile = (file) => {
   const ni = findRow(lines, /^##\s*六[、.]/);
   const notes = ni >= 0 ? lines.slice(ni + 1).join('\n').trim() : '';
 
-  return { test, file, dataSource, resultCount, brandTag, categoryTag, moods, tone, fields, accents, comment, zones, discards, notes };
+  return { test, file, dataSource, resultCount, brandTag, categoryTag, categoryTags, moods, tone, fields, accents, comment, zones, discards, notes };
 };
 
 // 按结果名找口音表条目。画像里的名字常带后缀（如「红墙风骨 · 宏大叙事者（北京）」），
@@ -489,8 +500,11 @@ const loadResults = (root, dataSourceRel) => {
   if (!Array.isArray(arr)) throw new Error(`${file} 的 ${ident} 不是数组`);
 
   return arr.map((raw0, i) => {
-    // 结果名：title（去【】壳）> name > subtitle > id
-    const name = stripName(raw0.title || raw0.name || raw0.subtitle || raw0.id || `r${i + 1}`);
+    // 结果名：含 loveContext 的双栖测试（如西游）优先取法相名 raw0.name，其余保持 title > name > subtitle > id
+    const primaryRawName = (raw0.name && raw0.loveContext)
+      ? raw0.name
+      : (raw0.title || raw0.name || raw0.subtitle || raw0.id || `r${i + 1}`);
+    const name = stripName(primaryRawName);
     const placeholders = new Set();
     const raw = substPlaceholders(raw0, name, placeholders);
     // `condition` 三种形态：JSON 字符串（城市测试）/ 直接对象 / 不存在
@@ -502,7 +516,17 @@ const loadResults = (root, dataSourceRel) => {
     }
     const flat = flatten(raw);
     Object.entries(flatten(json)).forEach(([k, v]) => { flat['cond.' + k] = v; });
-    return { idx: i + 1, id: String(raw.id ?? ''), key: String(raw.key ?? ''), name, raw, flat, json, placeholders: [...placeholders] };
+    const aliases = Array.from(new Set([
+      name,
+      raw.name ? stripName(raw.name) : '',
+      raw.title ? stripName(raw.title) : '',
+      raw.subtitle ? stripName(raw.subtitle) : '',
+      raw.loveContext?.title ? stripName(raw.loveContext.title) : '',
+      raw.trueFormName ? stripName(raw.trueFormName) : '',
+      raw.loveContext?.trueFormName ? stripName(raw.loveContext.trueFormName) : '',
+      raw.key ? String(raw.key).trim() : '',
+    ].filter(Boolean)));
+    return { idx: i + 1, id: String(raw.id ?? ''), key: String(raw.key ?? ''), name, aliases, raw, flat, json, placeholders: [...placeholders] };
   });
 };
 
@@ -545,7 +569,9 @@ const pickResults = (all, { spec, pick, seed }) => {
         hit = all[i];
       } else {
         hit = all.find((x) => x.id === tok) || all.find((x) => x.key === tok)
-          || all.find((x) => x.name === tok) || all.find((x) => x.name.includes(tok));
+          || all.find((x) => x.name === tok)
+          || all.find((x) => Array.isArray(x.aliases) && x.aliases.includes(tok))
+          || all.find((x) => x.name.includes(tok) || (Array.isArray(x.aliases) && x.aliases.some((a) => a.includes(tok))));
       }
       if (!hit) throw new Error(`结果清单里的「${tok}」在数据源里找不到（可用 rN / id / key / 结果名）`);
       if (seen.has(hit.idx)) throw new Error(`结果清单里「${tok}」重复选中了同一个结果（序号 r${hit.idx}）`);
@@ -564,6 +590,7 @@ module.exports = {
   readTable, findRow, flatten, TS_STRIP, stripName, stripTsTypes,
   substPlaceholders, splitTags,
   REDLINE_WORDS, MOOD_TABLE, HOOK, HIGH_CTR_HOOKS, LINE_MAX,
+  FULL_VERSION_BAN, PSEUDO_PERCENTILE_REGEX,
   ORAL_PERTURBATION_WORDS,
   MEME_RADAR_MAD_LIT, MEME_RADAR_WORKPLACE, MEME_RADAR_DRAMA, MEME_RADAR_LIFE, MEME_RADAR_SLANG,
   SCENE_REALMS, resolveSeed,

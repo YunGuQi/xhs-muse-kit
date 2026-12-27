@@ -62,10 +62,10 @@ This is a 6-phase pipeline (Phase 0 ~ Phase 5).
 4. **Completion criterion**: 全量工单实施完毕，本地运行测试绿灯，自检清单全绿无违规。PAUSE and wait for user approval at GATE.
 
 ### Phase 3: Posting Assets & Note Pipeline (发帖物料与图文生产线)
-1. After GATE approval, **载入并遵循独立技能 `xhs-note-operator`**（`../xhs-note-operator/SKILL.md`）——按其【阶段 1：文案编排与源头自检】逐步执行。**画像 / 档位闸门（A/B/C）/ 取材七型 / 四大模式 / 10个医疗禁词与4个0词表 / 自检清单 / 5大物理硬规格，全部以该技能为唯一真源，本文件不复述任何一条。**
-2. **形态刚性**：Phase 3 **唯一**交付形态 = 纯色大字封面 + 零编辑一键复制文本卡片（正文切图为可选加分项）。已作废的「答题图文实装流」及其 `生成排版图.html` **不再产出、不再引用**。封面视觉规范与多图口径的**唯一真源是 `xhs-note-operator`**，本文件不复述。
-3. **Completion criterion**: 阶段 1 完成判据全部满足（结果日例文档独立落盘、`refine-notes.js` 核验 0 违规、10 个医疗词全部 Clean）。PAUSE and wait for user approval at GATE.
-4. **草稿落地 (可选/进阶)**：文案经大哥确认后，若需批量或单条灌入小红书创作者后台存入草稿箱，无缝切入【阶段 2：创作者后台自动化录入与草稿管理】（`../xhs-note-operator/references/06_草稿发布与操作手册.md`），自动完成防重判重、官方文字配图生成、1/3测评切片上传、官方蓝色话题实体转换、商品挂车、Closed Shadow DOM 穿透暂存与源文档进度回写。
+1. After GATE approval, **载入并遵循独立技能 `xhs-note-operator`**（`../xhs-note-operator/SKILL.md`）——按其【「5:5 归因双轨 × 6 打法」统一路由与开工前批次领格分配表】逐步执行。**双轨（拉流轨/转化轨）与 6 打法规范、置顶首评红线（禁「完整版」与店铺导流）、0 词表与伪百分位硬门禁、交付格式与 7 天出单闭环，全部以该技能为唯一真源，本文件不复述任何一条。**
+2. **形态刚性**：Phase 3 严格按 `xhs-note-operator` 双轨形态交付（拉流轨：`1. 活人微切片` 纯色大字封面+短打正文、`2. 真机单题截屏`；转化轨：`3. 晒单直给` 复用千帆结果示例/纯色封面、`4. 答题预览`、`5. 轻观点卡`、`6. Larus 门面海报`）。已作废的旧模式一~六及其 `生成排版图.html` **不再产出、不再引用**。
+3. **Completion criterion**: 阶段 1 完成判据全部满足（领格分配表核查通过、文案独立落盘、`refine-notes.js` 核验 0 违规）。PAUSE and wait for user approval at GATE.
+4. **草稿落地 (可选/进阶)**：文案经大哥确认后，若需批量或单条灌入小红书创作者后台存入草稿箱，无缝切入草稿录入与管理规范（`../xhs-note-operator/references/06_草稿发布与操作手册.md`），自动完成防重判重、官方文字配图生成、切片上传、官方蓝色话题实体转换、商品挂车（含未上架占位禁挂车校验）、Closed Shadow DOM 穿透暂存与源文档进度回写。
 
 ### Phase 4: Store Listing Assets (千帆商品图与主图海报)
 > [!NOTE]
