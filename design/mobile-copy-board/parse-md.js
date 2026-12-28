@@ -230,13 +230,25 @@
       var cardCount = parseInt(countRaw, 10) || 0;
 
       var xhsCards = null;
-      var sliceFolderMatch = String(sliceName).match(/xhs-cards\/([A-Za-z0-9_-]+)/);
-      if (sliceFolderMatch && cardCount > 0) {
+      var rawSlice = String(sliceName || '').trim();
+      var sliceFolderMatch = rawSlice.match(/xhs-cards\/([A-Za-z0-9_-]+)/);
+      if (!sliceFolderMatch && rawSlice) {
+        // 兜底无 xhs-cards/ 前缀写法（如 wg1228_01/01.png），排除 cards/、slices/ 等历史目录
+        var fallbackMatch = rawSlice.match(/^([A-Za-z0-9_-]+)\//);
+        if (fallbackMatch && !/^(?:cards|slices)$/i.test(fallbackMatch[1])) {
+          sliceFolderMatch = fallbackMatch;
+        }
+      }
+      // 若漏写页数但切片已指向具体文件夹下图片（如 wg1228_01/01.png），默认按 1 页兜底
+      var effectiveCount = cardCount > 0 ? cardCount : (sliceFolderMatch && /\.(?:png|jpg|jpeg|webp)$/i.test(rawSlice) ? 1 : 0);
+      if (sliceFolderMatch && effectiveCount > 0) {
         xhsCards = [];
-        for (var ci = 1; ci <= cardCount; ci++) {
+        for (var ci = 1; ci <= effectiveCount; ci++) {
           var numStr = ci < 10 ? '0' + ci : String(ci);
           xhsCards.push('./data/' + testId + '/xhs-cards/' + sliceFolderMatch[1] + '/' + numStr + '.png');
         }
+      } else if (rawSlice && /\//.test(rawSlice) && !/^(?:cards|slices)\//i.test(rawSlice) && typeof console !== 'undefined' && console.warn) {
+        console.warn('[parse-md] 切片路径解析失败，请检查格式:', { cardId: cardId, slice: rawSlice, cardCount: cardCount });
       }
 
       var resultCode = 'r' + index;
