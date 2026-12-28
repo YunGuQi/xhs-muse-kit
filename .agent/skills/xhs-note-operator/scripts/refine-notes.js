@@ -7,7 +7,7 @@
 //   【四大硬门禁】（唯一阻断 process.exit(1) 的机审红线）：
 //     1. SSOT 真源防编造：结果名、数值雷达维度与得分、quote/originalQuote/authoredQuote 金句必须严格对齐数据源，绝不捏造；
 //     2. 合规与导流红线：全局阻断 FULL_VERSION_BAN（完整版/主页店铺等）、伪百分位（隔离真源）、AI 硬悟道尾巴、医疗/封杀/假文艺词；
-//     3. 双轨篇幅与身份保护：打法=微切片 <=60字（豁免强闭环）、打法=晒单直给 <=150字（禁单号自称“我”售卖）；废除旧模式与强制自检行；
+//     3. 双轨篇幅与身份保护：打法=微切片 <=60字（豁免强闭环）、打法=晒单直给 <=80字（3A建议35~70字，禁单号自称“我”售卖）；废除旧模式与强制自检行；
 //     4. 基础版式与标签规范：封面 2~3 行且总字数 <= 16 字；标题 <= 20 字；标签严格 5 个（位1品牌、位2品类、位3结果名）；纯文本无 emoji。
 //   【非阻塞黄灯 WARN 与灵感参考看板】：
 //     - 单篇三连苦情排比、普通口语过渡（如“我算是明白了”）、收尾高危动作、热梗与节奏提示均以 WARN/建议形式输出，不误杀熔断。
@@ -2138,10 +2138,15 @@ function runCli() {
         card: cardCount,
         text: `[双轨篇幅越界] 打法=微切片 正文去标点实算 ${actualChars} 字，超过上限 60 字！`
       });
-    } else if (play === '晒单直给' && actualChars > 150) {
+    } else if (play === '晒单直给' && actualChars > 80) {
       hardFormatIssues.push({
         card: cardCount,
-        text: `[双轨篇幅越界] 打法=晒单直给 正文去标点实算 ${actualChars} 字，超过上限 150 字！`
+        text: `[双轨篇幅越界] 打法=晒单直给 正文去标点实算 ${actualChars} 字，超过上限 80 字（3A建议35~70字，3C≤80字）！`
+      });
+    } else if (play === '晒单直给' && actualChars > 70) {
+      allAdvisories.push({
+        card: cardCount,
+        text: `[WARN 篇幅提示] 打法=晒单直给 正文去标点实算 ${actualChars} 字，若为 3A 晒单建议压到 70 字内（不编小故事）`
       });
     } else if (['真机截屏', '答题预览', '轻观点卡', 'Larus海报'].includes(play) && actualChars > 60) {
       allAdvisories.push({
@@ -2268,7 +2273,7 @@ function runCli() {
     console.log(`❌ 5. 双轨篇幅实算硬门禁违规 (${countIssues.length} 处):`);
     countIssues.forEach(i => console.log(`   · [卡 ${i.card}] ${i.text}`));
   } else {
-    console.log(`✅ 5. 双轨篇幅实算门禁：全部通过（微切片 ≤60 字 / 晒单直给 ≤150 字，去标点严格实算）`);
+    console.log(`✅ 5. 双轨篇幅实算门禁：全部通过（微切片 ≤60 字 / 晒单直给 ≤80 字，去标点严格实算）`);
   }
 
   // 做作假文艺拦截硬门禁
