@@ -213,7 +213,6 @@
     if (card.cartStatus === 'attach' || card.cartStatus === 'none') {
       return card.cartStatus;
     }
-    if (card.cartStatus === 'pending') return 'none';
     const goods = (card.goods || '').trim();
     const track = (card.track || '').trim();
     const isNoCart =

@@ -257,7 +257,6 @@
         playMethod: playMethod,
         goods: goods || '未标注商品',
         isNoCart: isNoCart,
-        isPendingGoods: false,
         cartStatus: cartStatus,
         rawFields: fields,
         status: status,
