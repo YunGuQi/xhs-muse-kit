@@ -2159,10 +2159,22 @@ function runCli() {
     // 真机截屏 / 答题预览单结果剧透预警
     if (['真机截屏', '答题预览'].includes(play)) {
       const bodyStr = bodyLines.join(' ');
-      if (/(?:选完我是|测完我是|果然是)/.test(bodyStr) && !/(?:横跳|还是|之间)/.test(bodyStr)) {
+      if (/(?:选完我是|测完我是|测出来|测出|果然是)/.test(bodyStr) && !/(?:横跳|还是|之间)/.test(bodyStr)) {
         allAdvisories.push({
           card: cardCount,
           text: `[WARN 剧透预警] 打法=${play} 疑似剧透单一结果，建议改为双结果站队提问`
+        });
+      }
+    }
+
+    // 晒单直给时间剧本预警（不阻断，仅提醒勿编时间事件小故事）
+    if (play === '晒单直给') {
+      const bodyStr = bodyLines.join(' ');
+      const timeHit = bodyStr.match(/(?:昨晚|前天|上周|刚才|昨天|周[一二三四五六日天]|今天早上|刚刚)/);
+      if (timeHit) {
+        allAdvisories.push({
+          card: cardCount,
+          text: `[WARN 疑编时间剧本] 打法=晒单直给 出现时间词 "${timeHit[0]}"，请核查是否误写成时间事件小故事（3A 建议写跨场景普遍状态）`
         });
       }
     }
@@ -2218,6 +2230,20 @@ function runCli() {
     });
 
     refinedParts[pIdx] = '```text\n' + newLines.join('\n') + '\n```';
+  }
+
+  // 批次称谓视角撞车预警（>=4 篇时，单一人物称谓占比 > 50% 且 >= 3 篇则提示）
+  if (validCards.length >= 4) {
+    const roleWords = ['闺蜜', '同事', '老板', '领导', '对象', '我妈', '我爸'];
+    for (const rw of roleWords) {
+      const cnt = validCards.filter(c => `${c.title} ${c.bodyLines.join(' ')}`.includes(rw)).length;
+      if (cnt >= 3 && cnt > validCards.length * 0.5) {
+        allAdvisories.push({
+          card: '全批',
+          text: `[WARN 视角撞车] 人物称谓 "${rw}" 在 ${validCards.length} 篇中出现 ${cnt} 篇（超过 50%），建议按领格分配表错开视角`
+        });
+      }
+    }
   }
 
   if (AUTO_FIX || hasAutoHealed) {
