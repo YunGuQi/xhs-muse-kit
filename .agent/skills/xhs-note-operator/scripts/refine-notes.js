@@ -271,7 +271,7 @@ function checkImageWords(content, rootDir) {
           line: item.line,
           category: '打法3单号售卖穿帮',
           word: soloHit[0],
-          text: '晒单直给(3A用纯玩家视角/3C用团队工作室复数口吻)，严禁单号自称“我”售卖',
+          text: '晒单直给请用纯粹玩家或分享者口吻，严禁单号自称“我”售卖',
         });
       }
     }
@@ -887,19 +887,19 @@ function checkBody({ bodyLines = [], coverLines = [], title = '', ssotResult = n
     coverLines.forEach((line, idx) => {
       const soloHit = line.match(SOLO_SELLING_REGEX);
       if (soloHit) {
-        issues.push(`[打法3单号售卖穿帮] 封面第 ${idx + 1} 行出现个人售卖口吻 "${soloHit[0]}"，3A请用纯玩家视角、3C请用“我们实验室/工作室”复数口吻: "${line}"`);
+        issues.push(`[打法3单号售卖穿帮] 封面第 ${idx + 1} 行出现个人售卖口吻 "${soloHit[0]}"，请用纯粹玩家或分享者口吻: "${line}"`);
       }
     });
     if (title) {
       const soloTitle = title.match(SOLO_SELLING_REGEX);
       if (soloTitle) {
-        issues.push(`[打法3单号售卖穿帮] 标题出现个人售卖口吻 "${soloTitle[0]}"，3A请用纯玩家视角、3C请用“我们实验室/工作室”复数口吻: "${title}"`);
+        issues.push(`[打法3单号售卖穿帮] 标题出现个人售卖口吻 "${soloTitle[0]}"，请用纯粹玩家或分享者口吻: "${title}"`);
       }
     }
     bodyLines.forEach((line, idx) => {
       const soloHit = line.match(SOLO_SELLING_REGEX);
       if (soloHit) {
-        issues.push(`[打法3单号售卖穿帮] 正文第 ${idx + 1} 行出现个人售卖口吻 "${soloHit[0]}"，3A请用纯玩家视角、3C请用“我们实验室/工作室”复数口吻防穿帮: "${line}"`);
+        issues.push(`[打法3单号售卖穿帮] 正文第 ${idx + 1} 行出现个人售卖口吻 "${soloHit[0]}"，请用纯粹玩家或分享者口吻防穿帮: "${line}"`);
       }
     });
   }

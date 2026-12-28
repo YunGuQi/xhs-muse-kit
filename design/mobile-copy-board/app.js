@@ -195,6 +195,9 @@
     '命定恋人测试': '命定恋人档案自测模板',
     '命定恋人档案': '命定恋人档案自测模板',
     '命定恋人档案自测模板': '命定恋人档案自测模板',
+    '西游人格生存图鉴': '西游人格生存图鉴自测模板',
+    '西游人格生存图鉴自测': '西游人格生存图鉴自测模板',
+    '西游人格生存图鉴自测模板': '西游人格生存图鉴自测模板',
   };
 
   // 解析千帆挂车搜品关键词：命中映射表返回规范搜品词，未命中直接返回商品名原文
@@ -204,18 +207,20 @@
     return GOODS_SEARCH_MAP[goods] || goods;
   }
 
-  // 兜底计算挂车状态，兼容未经过新版 parseCopyMd 的卡片数据
+  // 兜底计算挂车状态，仅保留 attach / none 两态
   function resolveCardCartStatus(card) {
     if (!card) return 'none';
-    if (card.cartStatus === 'attach' || card.cartStatus === 'none' || card.cartStatus === 'pending') {
+    if (card.cartStatus === 'attach' || card.cartStatus === 'none') {
       return card.cartStatus;
     }
+    if (card.cartStatus === 'pending') return 'none';
     const goods = (card.goods || '').trim();
     const track = (card.track || '').trim();
-    const isPending = /待上架|禁挂车/.test(goods);
-    if (isPending) return 'pending';
     const isNoCart =
-      track === '拉流' || !goods || goods === '未标注商品' || /^(?:无|不挂车|无\(拉流)/.test(goods);
+      track === '拉流' ||
+      !goods ||
+      goods === '未标注商品' ||
+      /^(?:无|不挂车|无\(拉流|待上架|禁挂车)/.test(goods);
     return isNoCart ? 'none' : 'attach';
   }
 
@@ -245,15 +250,12 @@
 
     const cartStatus = resolveCardCartStatus(card);
 
-    // 顶部挂车状态胶囊
+    // 顶部挂车状态胶囊（两态：挂车 / 不挂车）
     if (el.badgeCart) {
       el.badgeCart.style.display = 'inline-flex';
       if (cartStatus === 'attach') {
         el.badgeCart.textContent = '🛒 挂车';
         el.badgeCart.className = 'tag-badge badge-cart is-attach';
-      } else if (cartStatus === 'pending') {
-        el.badgeCart.textContent = '⏳ 禁挂车';
-        el.badgeCart.className = 'tag-badge badge-cart is-pending';
       } else {
         el.badgeCart.textContent = '🚫 不挂车';
         el.badgeCart.className = 'tag-badge badge-cart is-none';
@@ -287,20 +289,6 @@
             el.btnCopyGoodsSearch.dataset.originalText || '📋 复制搜品词';
           el.btnCopyGoodsSearch.onclick = () =>
             handlePillCopy(el.btnCopyGoodsSearch, searchKeyword || goodsName, '📋 复制搜品词');
-        }
-      } else if (cartStatus === 'pending') {
-        el.goodsBanner.className = 'goods-banner is-pending';
-        if (el.goodsBannerIcon) el.goodsBannerIcon.textContent = '⏳';
-        if (el.goodsBannerTitle) {
-          el.goodsBannerTitle.innerHTML = '<strong>待上架占位 · 严禁挂车</strong>';
-        }
-        if (el.goodsBannerSub) {
-          el.goodsBannerSub.style.display = 'block';
-          el.goodsBannerSub.textContent = '当前仅可作拉流互动笔记发布';
-        }
-        if (el.btnCopyGoodsSearch) {
-          el.btnCopyGoodsSearch.style.display = 'none';
-          el.btnCopyGoodsSearch.onclick = null;
         }
       } else {
         el.goodsBanner.className = 'goods-banner is-none';

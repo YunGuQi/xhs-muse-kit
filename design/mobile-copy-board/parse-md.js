@@ -215,15 +215,13 @@
       var account = fields['账号'] || docAccount || '';
       var status = fields['状态'] || '';
       var testName = fields['测试'] || '';
-      // 计算挂车状态：pending（待上架/禁挂车）、none（拉流或不挂车）、attach（挂车转化）
-      var isPendingGoods = /待上架|禁挂车/.test(goods);
+      // 计算挂车状态：仅保留两态 none（拉流或不挂车）、attach（挂车转化）
       var isNoCart =
         track === '拉流' ||
         !goods ||
         goods === '未标注商品' ||
-        /^(?:无|不挂车|无\(拉流)/.test(goods) ||
-        isPendingGoods;
-      var cartStatus = isPendingGoods ? 'pending' : (isNoCart ? 'none' : 'attach');
+        /^(?:无|不挂车|无\(拉流|待上架|禁挂车)/.test(goods);
+      var cartStatus = isNoCart ? 'none' : 'attach';
       var countRaw = fields['页数'] || fields['张数'] || fields['cardCount'] || '';
       if (!countRaw) {
         var extraMetaMatch = rest.slice(0, 500).match(/(?:^|\n)元数据[：:][^\n]*(?:页数|张数)[=＝](\d+)/);
@@ -259,7 +257,7 @@
         playMethod: playMethod,
         goods: goods || '未标注商品',
         isNoCart: isNoCart,
-        isPendingGoods: isPendingGoods,
+        isPendingGoods: false,
         cartStatus: cartStatus,
         rawFields: fields,
         status: status,
