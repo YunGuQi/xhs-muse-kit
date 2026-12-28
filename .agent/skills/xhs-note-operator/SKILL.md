@@ -25,7 +25,7 @@ description: 小红书图文笔记创作、合规机审与草稿发布。触发�
 ## 二、执行路由与分支流程
 
 ### 分支 A｜单篇轻量打样（`1~3` 篇：验活探针 / 局部改稿）
-1. **读真源与写法**：查目标测试 `design/product-docs/<测试名>/docs/测试画像.md`，按需看 [`references/01_创作铁律与双轨打法.md`](references/01_创作铁律与双轨打法.md) 与 [`references/02_合规审查与机审手册.md`](references/02_合规审查与机审手册.md)（跳过领格分配表）。
+1. **读真源与写法**：必读目标测试 `design/product-docs/<测试名>/docs/测试画像.md`、[`references/01_创作铁律与双轨打法.md`](references/01_创作铁律与双轨打法.md) 与 [`references/02_合规审查与机审手册.md`](references/02_合规审查与机审手册.md)（跳过领格分配表）。
 2. **起草与机审**：按正向规范起草，运行 `refine-notes.js` 至 `exit 0`。
 
 ### 分支 B｜批量生产交付（`≥ 4` 篇：日常批次 / 推板）
