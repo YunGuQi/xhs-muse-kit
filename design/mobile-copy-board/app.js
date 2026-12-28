@@ -9,6 +9,7 @@
     { id: 'destiny-lover', name: '命定恋人测试' },
     { id: 'city', name: '性格城市匹配测试' },
     { id: 'love-species', name: '恋爱物种分析' },
+    { id: 'xiyou', name: '西游人格生存图鉴' },
   ];
 
   const state = {
@@ -20,6 +21,7 @@
     cards: [],
     filteredCards: [],
     currentIndex: 0,
+    lastSelectedCardId: null,
     activeAccount: 'all',
     hidePublished: false,
     publishedMap: {},
@@ -83,8 +85,14 @@
     btnNext: document.getElementById('btn-next'),
     badgeCode: document.getElementById('badge-code'),
     badgeMode: document.getElementById('badge-mode'),
+    badgeCart: document.getElementById('badge-cart'),
     conflictBanner: document.getElementById('conflict-banner'),
     conflictText: document.getElementById('conflict-text'),
+    goodsBanner: document.getElementById('goods-banner'),
+    goodsBannerIcon: document.getElementById('goods-banner-icon'),
+    goodsBannerTitle: document.getElementById('goods-banner-title'),
+    goodsBannerSub: document.getElementById('goods-banner-sub'),
+    btnCopyGoodsSearch: document.getElementById('btn-copy-goods-search'),
     cardView: document.getElementById('card-view'),
     publishedStamp: document.getElementById('published-stamp'),
     stampAccount: document.getElementById('stamp-account'),
@@ -104,6 +112,7 @@
     previewBody: document.getElementById('preview-body'),
     previewTags: document.getElementById('preview-tags'),
     btnCopyComment: document.getElementById('btn-copy-comment'),
+    previewCommentWrap: document.getElementById('preview-comment-wrap'),
     previewComment: document.getElementById('preview-comment'),
     btnDockPrev: document.getElementById('btn-dock-prev'),
     btnDockNext: document.getElementById('btn-dock-next'),
@@ -166,11 +175,160 @@
     el.bloggerName.textContent = `${acc} · 心理自测`;
   }
 
+  // 千帆店铺搜品词映射表（对照 .agent/skills/xhs-note-operator/references/goods-mapping.md）
+  const GOODS_SEARCH_MAP = {
+    '性格城市匹配': '精神故乡车票自测模板',
+    '性格城市匹配测试': '精神故乡车票自测模板',
+    '精神故乡车票': '精神故乡车票自测模板',
+    '精神故乡车票自测模板': '精神故乡车票自测模板',
+    '大女主觉醒': '大女主觉醒自测模板',
+    '大女主觉醒测试': '大女主觉醒自测模板',
+    '大女主觉醒自测模板': '大女主觉醒自测模板',
+    '恋爱物种领养中心': '恋爱物种领养中心自测模板',
+    '恋爱物种分析': '恋爱物种领养中心自测模板',
+    '恋爱物种领养中心自测模板': '恋爱物种领养中心自测模板',
+    '深度情绪内耗': '精神内耗账单自测',
+    '深度情绪内耗测试': '精神内耗账单自测',
+    '精神内耗账单': '精神内耗账单自测',
+    '精神内耗账单自测': '精神内耗账单自测',
+    '命定恋人': '命定恋人档案自测模板',
+    '命定恋人测试': '命定恋人档案自测模板',
+    '命定恋人档案': '命定恋人档案自测模板',
+    '命定恋人档案自测模板': '命定恋人档案自测模板',
+  };
+
+  // 解析千帆挂车搜品关键词：命中映射表返回规范搜品词，未命中直接返回商品名原文
+  function getGoodsSearchKeyword(card) {
+    const goods = (card && card.goods ? String(card.goods) : '').trim();
+    if (!goods || goods === '未标注商品') return '';
+    return GOODS_SEARCH_MAP[goods] || goods;
+  }
+
+  // 兜底计算挂车状态，兼容未经过新版 parseCopyMd 的卡片数据
+  function resolveCardCartStatus(card) {
+    if (!card) return 'none';
+    if (card.cartStatus === 'attach' || card.cartStatus === 'none' || card.cartStatus === 'pending') {
+      return card.cartStatus;
+    }
+    const goods = (card.goods || '').trim();
+    const track = (card.track || '').trim();
+    const isPending = /待上架|禁挂车/.test(goods);
+    if (isPending) return 'pending';
+    const isNoCart =
+      track === '拉流' || !goods || goods === '未标注商品' || /^(?:无|不挂车|无\(拉流)/.test(goods);
+    return isNoCart ? 'none' : 'attach';
+  }
+
+  // 同步顶部轨别/挂车状态胶囊，以及文字与图片模式共用的挂车横幅
+  function renderCartBannerAndBadges(card) {
+    if (!card) {
+      if (el.badgeMode) {
+        el.badgeMode.textContent = '--';
+        el.badgeMode.className = 'tag-badge badge-mode';
+      }
+      if (el.badgeCart) el.badgeCart.style.display = 'none';
+      if (el.goodsBanner) el.goodsBanner.style.display = 'none';
+      return;
+    }
+
+    // 顶部轨别/打法胶囊按拉流与转化区分配色
+    if (el.badgeMode) {
+      el.badgeMode.textContent = card.mode || '模式一';
+      if (card.track === '拉流') {
+        el.badgeMode.className = 'tag-badge badge-mode is-pull';
+      } else if (card.track === '转化') {
+        el.badgeMode.className = 'tag-badge badge-mode is-convert';
+      } else {
+        el.badgeMode.className = 'tag-badge badge-mode';
+      }
+    }
+
+    const cartStatus = resolveCardCartStatus(card);
+
+    // 顶部挂车状态胶囊
+    if (el.badgeCart) {
+      el.badgeCart.style.display = 'inline-flex';
+      if (cartStatus === 'attach') {
+        el.badgeCart.textContent = '🛒 挂车';
+        el.badgeCart.className = 'tag-badge badge-cart is-attach';
+      } else if (cartStatus === 'pending') {
+        el.badgeCart.textContent = '⏳ 禁挂车';
+        el.badgeCart.className = 'tag-badge badge-cart is-pending';
+      } else {
+        el.badgeCart.textContent = '🚫 不挂车';
+        el.badgeCart.className = 'tag-badge badge-cart is-none';
+      }
+    }
+
+    // 共用醒目挂车横幅
+    if (el.goodsBanner) {
+      el.goodsBanner.style.display = 'flex';
+      if (cartStatus === 'attach') {
+        const goodsName = (card.goods || '').trim();
+        const searchKeyword = getGoodsSearchKeyword(card);
+        el.goodsBanner.className = 'goods-banner is-attach';
+        if (el.goodsBannerIcon) el.goodsBannerIcon.textContent = '🛒';
+        if (el.goodsBannerTitle) {
+          el.goodsBannerTitle.innerHTML = `本篇需挂车：<strong>${escapeHtml(goodsName)}</strong>`;
+        }
+        if (el.goodsBannerSub) {
+          if (searchKeyword && searchKeyword !== goodsName) {
+            el.goodsBannerSub.style.display = 'block';
+            el.goodsBannerSub.textContent = `千帆搜品词：${searchKeyword}`;
+          } else {
+            el.goodsBannerSub.style.display = 'none';
+            el.goodsBannerSub.textContent = '';
+          }
+        }
+        if (el.btnCopyGoodsSearch) {
+          el.btnCopyGoodsSearch.style.display = 'inline-flex';
+          el.btnCopyGoodsSearch.classList.remove('copied');
+          el.btnCopyGoodsSearch.textContent =
+            el.btnCopyGoodsSearch.dataset.originalText || '📋 复制搜品词';
+          el.btnCopyGoodsSearch.onclick = () =>
+            handlePillCopy(el.btnCopyGoodsSearch, searchKeyword || goodsName, '📋 复制搜品词');
+        }
+      } else if (cartStatus === 'pending') {
+        el.goodsBanner.className = 'goods-banner is-pending';
+        if (el.goodsBannerIcon) el.goodsBannerIcon.textContent = '⏳';
+        if (el.goodsBannerTitle) {
+          el.goodsBannerTitle.innerHTML = '<strong>待上架占位 · 严禁挂车</strong>';
+        }
+        if (el.goodsBannerSub) {
+          el.goodsBannerSub.style.display = 'block';
+          el.goodsBannerSub.textContent = '当前仅可作拉流互动笔记发布';
+        }
+        if (el.btnCopyGoodsSearch) {
+          el.btnCopyGoodsSearch.style.display = 'none';
+          el.btnCopyGoodsSearch.onclick = null;
+        }
+      } else {
+        el.goodsBanner.className = 'goods-banner is-none';
+        if (el.goodsBannerIcon) el.goodsBannerIcon.textContent = '🚫';
+        if (el.goodsBannerTitle) {
+          el.goodsBannerTitle.innerHTML = '<strong>本篇不挂车（拉流互动）</strong>';
+        }
+        if (el.goodsBannerSub) {
+          el.goodsBannerSub.style.display = 'block';
+          el.goodsBannerSub.textContent = '发布时请勿挂载商品卡';
+        }
+        if (el.btnCopyGoodsSearch) {
+          el.btnCopyGoodsSearch.style.display = 'none';
+          el.btnCopyGoodsSearch.onclick = null;
+        }
+      }
+    }
+  }
+
   function getSuggestedComment(card) {
     if (!card) return '';
     // 优先使用文档内明确编写的置顶首评
     if (card.comment && card.comment.trim()) {
       return card.comment.trim();
+    }
+    // 双轨制新文案（存在轨或打法字段）未填文档首评时，一律返回空串保持首评区隐藏
+    if (card.track || card.playMethod) {
+      return '';
     }
     // 图片模式（如观点卡片流）未写置顶首评时留空隐藏，避免错塞文字模式模板
     const modeStr = String(card.mode || '');
@@ -392,11 +550,13 @@
         !card.id.includes('destiny') &&
         !card.id.includes('lover') &&
         !card.id.includes('species') &&
+        !card.id.includes('xiyou') &&
         !(card.testName &&
           (card.testName.includes('情绪') ||
             card.testName.includes('城市') ||
             card.testName.includes('恋人') ||
-            card.testName.includes('物种'))));
+            card.testName.includes('物种') ||
+            card.testName.includes('西游'))));
 
     if (isFamilyOriginCard && RESULT_ORIGINALS_MAP[code]) {
       const origFile = RESULT_ORIGINALS_MAP[code];
@@ -540,6 +700,7 @@
     'destiny-lover': '命定恋人',
     'city': '性格城市',
     'love-species': '恋爱物种',
+    'xiyou': '西游人格',
   };
 
   function renderPillTabs() {
@@ -920,6 +1081,7 @@
     state.activeSuiteId = suite.id;
     state.cards = suite.cards || [];
     state.currentIndex = restoreProgress ? loadSavedProgress(suite.id) : 0;
+    state.lastSelectedCardId = null;
     renderSuiteOptions();
     const testDef = state.tests.find((t) => t.id === state.activeTestId);
     if (el.productName) {
@@ -937,6 +1099,15 @@
 
   function filterCards() {
     const { cards, activeAccount, hidePublished } = state;
+    const prevCard =
+      state.filteredCards && state.currentIndex >= 0
+        ? state.filteredCards[state.currentIndex]
+        : null;
+    if (prevCard && prevCard.id) {
+      state.lastSelectedCardId = prevCard.id;
+    }
+    const anchorCardId = (prevCard && prevCard.id) || state.lastSelectedCardId;
+
     state.filteredCards = (cards || []).filter((c) => {
       // 1. 按账号过滤专属卡片（未标账号的通用卡片全员可见）
       if (!accountMatches(c.account, activeAccount)) {
@@ -949,6 +1120,16 @@
       }
       return true;
     });
+
+    // 若锚点卡片仍在过滤结果中（含开启仅未发归零后再次关闭的场景），精准回到该卡片
+    if (anchorCardId) {
+      const keepIdx = state.filteredCards.findIndex((c) => c.id === anchorCardId);
+      if (keepIdx >= 0) {
+        state.currentIndex = keepIdx;
+        return;
+      }
+    }
+
     if (state.currentIndex >= state.filteredCards.length) {
       state.currentIndex = Math.max(0, state.filteredCards.length - 1);
     }
@@ -1034,10 +1215,21 @@
     if (!card) return [];
     const list = [];
     const seen = new Set();
+    const activeSuite = (state.suites || []).find((s) => s.id === state.activeSuiteId);
+    const verToken =
+      (activeSuite && (activeSuite.updatedAt || activeSuite.importedAt)) ||
+      window.__XHS_IMG_VER ||
+      (window.__XHS_IMG_VER = String(Date.now()));
+    const withVersion = (rawUrl) => {
+      if (!rawUrl || typeof rawUrl !== 'string' || !rawUrl.includes('xhs-cards/')) return rawUrl;
+      const sep = rawUrl.includes('?') ? '&' : '?';
+      return `${rawUrl}${sep}v=${encodeURIComponent(String(verToken))}`;
+    };
     const pushItem = (url, label) => {
-      if (!url || typeof url !== 'string' || seen.has(url)) return;
-      seen.add(url);
-      list.push({ url, label });
+      const finalUrl = withVersion(url);
+      if (!finalUrl || typeof finalUrl !== 'string' || seen.has(finalUrl)) return;
+      seen.add(finalUrl);
+      list.push({ url: finalUrl, label });
     };
 
     if (Array.isArray(card.xhsCards) && card.xhsCards.length > 0) {
@@ -1103,6 +1295,42 @@
       imgTagsEl.textContent = tagStr;
     }
 
+    // 图片模式复制按钮：iOS 拆分为「复制正文」+「复制标签」，安卓/桌面端保留「复制正文+标签」一键合体复制
+    const isIOSDevice =
+      /iPhone|iPad|iPod/i.test(navigator.userAgent || '') ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const formattedTagsForImg =
+      (card && card.formattedTags) ||
+      (card && Array.isArray(card.tags)
+        ? card.tags.map((t) => (String(t).startsWith('#') ? t : `#${t}`)).join(' ')
+        : '');
+    const bodyTextForImg = (card && card.body) || '';
+    const mergedBodyTagsForImg = [bodyTextForImg, formattedTagsForImg].filter(Boolean).join('\n\n');
+
+    const btnImgCopyTitleEl = document.getElementById('btn-img-copy-title');
+    if (btnImgCopyTitleEl) {
+      btnImgCopyTitleEl.onclick = () =>
+        handlePillCopy(btnImgCopyTitleEl, (card && card.title) || '', '📋 复制标题');
+    }
+    const btnImgCopyBodyTagsEl = document.getElementById('btn-img-copy-body-tags');
+    if (btnImgCopyBodyTagsEl) {
+      btnImgCopyBodyTagsEl.style.display = isIOSDevice ? 'none' : 'inline-flex';
+      btnImgCopyBodyTagsEl.onclick = () =>
+        handlePillCopy(btnImgCopyBodyTagsEl, mergedBodyTagsForImg, '📋 复制正文+标签');
+    }
+    const btnImgCopyBodyEl = document.getElementById('btn-img-copy-body');
+    if (btnImgCopyBodyEl) {
+      btnImgCopyBodyEl.style.display = isIOSDevice ? 'inline-flex' : 'none';
+      btnImgCopyBodyEl.onclick = () =>
+        handlePillCopy(btnImgCopyBodyEl, bodyTextForImg, '📋 复制正文');
+    }
+    const btnImgCopyTagsEl = document.getElementById('btn-img-copy-tags');
+    if (btnImgCopyTagsEl) {
+      btnImgCopyTagsEl.style.display = isIOSDevice ? 'inline-flex' : 'none';
+      btnImgCopyTagsEl.onclick = () =>
+        handlePillCopy(btnImgCopyTagsEl, formattedTagsForImg, '🏷️ 复制标签');
+    }
+
     // 图片模式置顶首评：仅在卡片存在置顶首评内容（如模式二/模式三）时展示并激活复制按钮
     const imgCommentText = getSuggestedComment(card);
     const btnImgCopyComment = document.getElementById('btn-img-copy-comment');
@@ -1124,7 +1352,7 @@
     }
     if (el.btnImageModeSaveAll) {
       el.btnImageModeSaveAll.style.display = images.length > 0 ? 'inline-block' : 'none';
-      el.btnImageModeSaveAll.textContent = images.length > 0 ? `⏳ 准备相册 (${images.length}张)` : '📲 存相册';
+      el.btnImageModeSaveAll.textContent = images.length > 0 ? `⏳ 准备中 (0/${images.length})` : '📲 存相册';
     }
     if (el.btnImageModeShareAll) {
       const showAndroidShare =
@@ -1140,11 +1368,19 @@
       return;
     }
 
+    const currentRenderSeq = ++imageModeRenderSeq;
+    const TRANSPARENT_PX = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+    let initialReadyCount = 0;
+
     el.imageModeGrid.innerHTML = images
       .map((item, idx) => {
-        const safeUrl = escapeHtml(item.url);
+        const resolvedUrl = resolveImageUrl(item.url);
+        const safeUrl = escapeHtml(resolvedUrl);
         const safeLabel = escapeHtml(item.label || `第 ${idx + 1} 张`);
         const fileName = `${(card && card.code) || 'xhs'}_p${idx + 1}.png`;
+        const cachedFile = readyImageFileMap.get(`${resolvedUrl}::${fileName}`);
+        const imgSrc = cachedFile ? getImageObjectUrl(resolvedUrl, fileName, cachedFile) : TRANSPARENT_PX;
+        if (cachedFile) initialReadyCount++;
         return `
           <div class="image-mode-card">
             <div class="image-mode-card-top">
@@ -1152,7 +1388,7 @@
               <span>${safeLabel}</span>
             </div>
             <div class="image-mode-img-wrap">
-              <img src="${safeUrl}" alt="${safeLabel}" loading="lazy">
+              <img src="${imgSrc}" data-idx="${idx}" data-src="${safeUrl}" alt="${safeLabel}">
             </div>
             <div class="image-mode-card-foot">
               <span class="image-mode-tip">💡 长按或点右侧存相册</span>
@@ -1172,19 +1408,49 @@
       });
     });
 
-    // 预加载当前卡片全部配图为内存 File，确保 iPhone Safari 点击按钮 0 延迟呼出系统存相册菜单
+    // 统一由限流并发队列单次拉取并复用 Blob ObjectURL 渲染 <img>，消除双倍抢带宽并实时更新按钮进度
     if (images.length > 0) {
-      const preloadItems = images.map((item, idx) => ({
-        url: resolveImageUrl(item.url),
-        filename: `${(card && card.code) || 'xhs'}_p${idx + 1}.png`,
-      }));
-      preloadImageFiles(preloadItems).then(() => {
-        if (el.btnImageModeSaveAll && el.imageModeGrid && state.viewMode === 'image') {
+      if (initialReadyCount === images.length) {
+        if (el.btnImageModeSaveAll) {
           el.btnImageModeSaveAll.textContent = isMobileDevice()
             ? `📲 存相册 (${images.length}张)`
             : `⬇️ 下载全部 (${images.length}张)`;
         }
-      });
+      } else {
+        if (el.btnImageModeSaveAll) {
+          el.btnImageModeSaveAll.textContent = `⏳ 准备中 (${initialReadyCount}/${images.length})`;
+        }
+        const preloadItems = images.map((item, idx) => ({
+          url: resolveImageUrl(item.url),
+          filename: `${(card && card.code) || 'xhs'}_p${idx + 1}.png`,
+        }));
+        preloadImageFiles(preloadItems, {
+          concurrency: 3,
+          onProgress: (doneCount, totalCount, idx, file) => {
+            if (currentRenderSeq !== imageModeRenderSeq || !el.imageModeGrid || state.viewMode !== 'image') {
+              return;
+            }
+            const imgEl = el.imageModeGrid.querySelector(`img[data-idx="${idx}"]`);
+            if (imgEl) {
+              const targetItem = preloadItems[idx];
+              if (file) {
+                imgEl.src = getImageObjectUrl(targetItem.url, targetItem.filename, file);
+              } else if (imgEl.getAttribute('data-src')) {
+                imgEl.src = imgEl.getAttribute('data-src');
+              }
+            }
+            if (el.btnImageModeSaveAll) {
+              if (doneCount < totalCount) {
+                el.btnImageModeSaveAll.textContent = `⏳ 准备中 (${doneCount}/${totalCount})`;
+              } else {
+                el.btnImageModeSaveAll.textContent = isMobileDevice()
+                  ? `📲 存相册 (${images.length}张)`
+                  : `⬇️ 下载全部 (${images.length}张)`;
+              }
+            }
+          },
+        });
+      }
     }
   }
 
@@ -1205,6 +1471,8 @@
       el.previewBody.textContent = isRemoteEmpty ? '（暂无文案）' : '';
       el.previewTags.textContent = '';
       if (el.previewComment) el.previewComment.textContent = '';
+      if (el.previewCommentWrap) el.previewCommentWrap.style.display = 'none';
+      if (el.btnCopyComment) el.btnCopyComment.style.display = 'none';
       if (el.sliceDots) el.sliceDots.style.display = 'none';
 
       el.sliceGallery.innerHTML = isRemoteEmpty
@@ -1212,7 +1480,8 @@
         : '<div style="padding: 24px; text-align: center; color: #94a3b8;">暂无切片。导入文案后可再点「导入切片」匹配图片文件名</div>';
       el.progressIndicator.textContent = '00 / 00';
       el.badgeCode.textContent = '--';
-      el.badgeMode.textContent = '--';
+      // 无卡片空状态同步重置挂车横幅与状态胶囊
+      renderCartBannerAndBadges(null);
       el.btnPrev.disabled = true;
       el.btnNext.disabled = true;
       if (el.btnDockPrev) el.btnDockPrev.disabled = true;
@@ -1244,7 +1513,7 @@
     ).padStart(2, '0')}`;
 
     el.badgeCode.textContent = card.resultCode || 'r1';
-    el.badgeMode.textContent = card.mode || '模式一';
+    renderCartBannerAndBadges(card);
 
     if (el.cssCoverPreview) {
       el.cssCoverPreview.innerHTML = renderCoverCssPreview(card.cover, card);
@@ -1410,6 +1679,9 @@
     }
 
     if (el.previewComment) el.previewComment.textContent = commentText;
+    if (el.previewCommentWrap) {
+      el.previewCommentWrap.style.display = commentText ? 'block' : 'none';
+    }
 
     // 复制文案拼接：小红书贴文规范，正文与标签空一行，标签以空格分隔
     const bodyText = card.body || '';
@@ -1448,6 +1720,7 @@
         handlePillCopy(el.btnCopyTags, formattedTags, '复制标签');
     }
     if (el.btnCopyComment) {
+      el.btnCopyComment.style.display = commentText ? 'flex' : 'none';
       el.btnCopyComment.onclick = () =>
         handlePillCopy(el.btnCopyComment, commentText, '💬 首评');
     }
@@ -1455,17 +1728,34 @@
 
   // ====== 手机相册直存引擎（预加载 File + iOS/Android 系统分享菜单） ======
   const readyImageFileMap = new Map();
+  const imageObjectUrlMap = new Map();
   const pendingImagePromises = new Map();
+  let imageModeRenderSeq = 0;
 
   function isMobileDevice() {
     return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
+  }
+
+  function getImageObjectUrl(url, filename, file) {
+    const cacheKey = `${url}::${filename}`;
+    if (imageObjectUrlMap.has(cacheKey)) {
+      return imageObjectUrlMap.get(cacheKey);
+    }
+    const objUrl = URL.createObjectURL(file);
+    imageObjectUrlMap.set(cacheKey, objUrl);
+    return objUrl;
   }
 
   function trimImageCacheIfNeeded() {
     if (readyImageFileMap.size <= 40) return;
     const keys = Array.from(readyImageFileMap.keys());
     for (let i = 0; i < keys.length - 30; i++) {
-      readyImageFileMap.delete(keys[i]);
+      const k = keys[i];
+      readyImageFileMap.delete(k);
+      if (imageObjectUrlMap.has(k)) {
+        URL.revokeObjectURL(imageObjectUrlMap.get(k));
+        imageObjectUrlMap.delete(k);
+      }
     }
   }
 
@@ -1501,9 +1791,35 @@
     return promise;
   }
 
-  async function preloadImageFiles(items) {
+  // 限流并发池预加载图片，避免 HTTP/1.1 下同域名连接排队阻塞，支持逐张进度回调
+  async function preloadImageFiles(items, options) {
     if (!Array.isArray(items) || !items.length) return [];
-    return Promise.all(items.map((it) => prepareImageFile(it.url, it.filename)));
+    const opts = options || {};
+    const concurrency = Math.max(1, Math.min(opts.concurrency || 3, items.length));
+    const onProgress = typeof opts.onProgress === 'function' ? opts.onProgress : null;
+    const results = new Array(items.length).fill(null);
+    let nextIndex = 0;
+    let doneCount = 0;
+
+    async function worker() {
+      while (nextIndex < items.length) {
+        const idx = nextIndex++;
+        const item = items[idx];
+        const file = await prepareImageFile(item.url, item.filename);
+        results[idx] = file;
+        doneCount++;
+        if (onProgress) {
+          onProgress(doneCount, items.length, idx, file);
+        }
+      }
+    }
+
+    const workers = [];
+    for (let i = 0; i < concurrency; i++) {
+      workers.push(worker());
+    }
+    await Promise.all(workers);
+    return results;
   }
 
   function openLightbox(url, filename) {
@@ -1655,16 +1971,36 @@
     }
   }
 
-  function trySyncShareFiles(files, titleText) {
+  // 生成苹果系统分享（转发小红书）所需的「标题 + 正文」文本（标签改由独立复制粘贴触发小红书染蓝）
+  function getShareCopyPayload() {
+    const card =
+      state.filteredCards && state.currentIndex >= 0
+        ? state.filteredCards[state.currentIndex]
+        : null;
+    if (!card) return { title: '', text: '' };
+    const title = (card.title || '').trim();
+    const bodyText = (card.body || '').trim();
+    // 小红书 iOS 分享扩展会 trim 末尾纯空白，放一个极简占位点保留正文下方空行便于粘贴标签
+    const baseText = [title, bodyText].filter(Boolean).join('\n\n');
+    const text = baseText ? `${baseText}\n\n.` : '';
+    return { title, text };
+  }
+
+  function trySyncShareFiles(files, titleText, shareText) {
     if (!files || !files.length || !navigator.share || !navigator.canShare) {
       return null;
     }
     try {
-      if (!navigator.canShare({ files })) return null;
-      return navigator.share({
+      const payload = {
         files,
         title: titleText || '保存到相册',
-      });
+        ...(shareText ? { text: shareText } : {}),
+      };
+      if (!navigator.canShare(payload)) {
+        if (!navigator.canShare({ files })) return null;
+        return navigator.share({ files, title: titleText || '保存到相册' });
+      }
+      return navigator.share(payload);
     } catch (err) {
       return null;
     }
@@ -1728,9 +2064,14 @@
       }
 
       // iOS 端：优先同步从内存缓存中取 File，0 延迟呼出系统分享菜单（避开 Safari 手势超时）
+      const shareCopy = getShareCopyPayload();
       const syncFiles = items.map((it) => readyImageFileMap.get(`${it.url}::${it.filename}`)).filter(Boolean);
       if (syncFiles.length === items.length) {
-        const sharePromise = trySyncShareFiles(syncFiles, items.length > 1 ? `存储 ${syncFiles.length} 张图片` : items[0].filename);
+        const sharePromise = trySyncShareFiles(
+          syncFiles,
+          shareCopy.title || (items.length > 1 ? `存储 ${syncFiles.length} 张图片` : items[0].filename),
+          shareCopy.text
+        );
         if (sharePromise) {
           showToast(`请在弹窗中点击「存储 ${syncFiles.length > 1 ? syncFiles.length + ' 张' : ''}图像」`, 2800);
           try {
@@ -1757,7 +2098,11 @@
         showToast('图片加载失败，请长按图片手动保存或检查网络', 3000);
         return;
       }
-      const retryPromise = trySyncShareFiles(loadedFiles, items.length > 1 ? `存储 ${loadedFiles.length} 张图片` : items[0].filename);
+      const retryPromise = trySyncShareFiles(
+        loadedFiles,
+        shareCopy.title || (items.length > 1 ? `存储 ${loadedFiles.length} 张图片` : items[0].filename),
+        shareCopy.text
+      );
       if (retryPromise) {
         try {
           showToast(`请在弹窗中点击「存储 ${loadedFiles.length > 1 ? loadedFiles.length + ' 张' : ''}图像」`, 2800);
@@ -1805,7 +2150,8 @@
     // 优先同步从内存缓存取出有序 File[]，确保 0 延迟触发系统分享（不被手势拦截）
     const syncFiles = items.map((it) => readyImageFileMap.get(`${it.url}::${it.filename}`)).filter(Boolean);
     if (syncFiles.length === items.length) {
-      const sharePromise = trySyncShareFiles(syncFiles, card.title || `分享 ${syncFiles.length} 张配图`);
+      const shareCopy = getShareCopyPayload();
+      const sharePromise = trySyncShareFiles(syncFiles, card.title || `分享 ${syncFiles.length} 张配图`, shareCopy.text);
       if (sharePromise) {
         showToast('请在分享面板中选择「小红书」或「图库」', 2800);
         try {
@@ -1834,7 +2180,8 @@
       showToast('图片尚未生成或加载失败，无法分享', 2800);
       return;
     }
-    const retryPromise = trySyncShareFiles(loadedFiles, card.title || `分享 ${loadedFiles.length} 张配图`);
+    const shareCopyRetry = getShareCopyPayload();
+    const retryPromise = trySyncShareFiles(loadedFiles, card.title || `分享 ${loadedFiles.length} 张配图`, shareCopyRetry.text);
     if (retryPromise) {
       try {
         await retryPromise;
@@ -2286,26 +2633,105 @@
     const key = getRecordKey(card.id);
     const rec = getPublishRecord(card.id);
 
+    let syncPayload;
     if (rec && rec.published) {
       delete state.publishedMap[key];
       localStorage.setItem('xhs_copy_records_v1', JSON.stringify(state.publishedMap));
       triggerHaptic(20);
       showToast('已撤销发布标记');
+      syncPayload = { key, published: false };
     } else {
       const targetAcc =
         activeAccount === 'all' ? state.data?.accounts?.[0] || '灵光' : activeAccount;
-      state.publishedMap[key] = {
+      const newRecord = {
         published: true,
         account: targetAcc,
         publishedAt: new Date().toISOString(),
       };
+      state.publishedMap[key] = newRecord;
       localStorage.setItem('xhs_copy_records_v1', JSON.stringify(state.publishedMap));
       triggerHaptic(40);
       showToast(`已标记为 [${targetAcc}] 发布`);
+      syncPayload = { key, ...newRecord };
     }
     renderSuiteOptions();
     filterCards();
     renderCurrentCard();
+
+    // 异步同步已发状态到服务端，确保跨电脑/手机登录实时可见
+    pushPublishToServer(syncPayload);
+  }
+
+  /**
+   * 将单条已发/撤销状态同步至服务端持久化
+   */
+  async function pushPublishToServer(payload) {
+    try {
+      const resp = await fetch('/copy-api/published', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = await resp.json();
+      if (data && data.ok && data.records && typeof data.records === 'object') {
+        state.publishedMap = data.records;
+        localStorage.setItem('xhs_copy_records_v1', JSON.stringify(state.publishedMap));
+      }
+    } catch (_) {
+      showToast('⚠️ 仅本地保存，同步服务端失败');
+    }
+  }
+
+  let _syncingPublished = false;
+
+  /**
+   * 从服务端拉取最新已发记录并刷新界面；首次上线时自动迁移本地已有记录
+   */
+  async function syncPublishedFromServer() {
+    if (_syncingPublished) return;
+    _syncingPublished = true;
+    try {
+      const resp = await fetch(`/copy-api/published?t=${Date.now()}`, { cache: 'no-store' });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      if (!data || !data.ok || !data.records || typeof data.records !== 'object') return;
+
+      const serverKeys = Object.keys(data.records);
+      const localKeys = Object.keys(state.publishedMap || {});
+      const migratedFlag = localStorage.getItem('xhs_copy_records_migrated_v1');
+
+      if (serverKeys.length === 0 && localKeys.length > 0 && !migratedFlag) {
+        // 首次上线服务端为空时，把当前设备本地已发记录一次性迁移到服务端
+        const mergeResp = await fetch('/copy-api/published', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mergeRecords: state.publishedMap }),
+        });
+        if (mergeResp.ok) {
+          const mergeData = await mergeResp.json();
+          if (mergeData && mergeData.ok && mergeData.records) {
+            state.publishedMap = mergeData.records;
+            localStorage.setItem('xhs_copy_records_v1', JSON.stringify(state.publishedMap));
+            localStorage.setItem('xhs_copy_records_migrated_v1', '1');
+          }
+        }
+      } else {
+        state.publishedMap = data.records;
+        localStorage.setItem('xhs_copy_records_v1', JSON.stringify(state.publishedMap));
+        localStorage.setItem('xhs_copy_records_migrated_v1', '1');
+      }
+
+      if (state.suites && state.suites.length > 0) {
+        renderSuiteOptions();
+        filterCards();
+        renderCurrentCard();
+      }
+    } catch (_) {
+      // 网络异常时静默保留本地缓存兜底
+    } finally {
+      _syncingPublished = false;
+    }
   }
 
   function getPackedCopyText(card) {
@@ -2520,14 +2946,6 @@
       if (el.btnImageModeShareAll) {
         el.btnImageModeShareAll.addEventListener('click', shareAllCurrentImagesToXhs);
       }
-      const btnImgCopyTitle = document.getElementById('btn-img-copy-title');
-      if (btnImgCopyTitle && el.btnCopyTitle) {
-        btnImgCopyTitle.addEventListener('click', () => el.btnCopyTitle.click());
-      }
-      const btnImgCopyBodyTags = document.getElementById('btn-img-copy-body-tags');
-      if (btnImgCopyBodyTags && el.btnCopyBodyTags) {
-        btnImgCopyBodyTags.addEventListener('click', () => el.btnCopyBodyTags.click());
-      }
       setViewMode(state.viewMode);
       if (el.btnLightboxDownload) {
         el.btnLightboxDownload.addEventListener('click', (e) => {
@@ -2582,6 +3000,12 @@
       }
       setupGestures();
       initCropInteraction();
+      // 切回页面时静默刷新服务端已发记录
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          syncPublishedFromServer();
+        }
+      });
       appViewBound = true;
     }
 
@@ -2615,6 +3039,8 @@
     state.cards = state.data.cards || [];
 
     initAppView();
+    // 启动后立即从服务端同步最新已发记录
+    syncPublishedFromServer();
   }
 
   if (document.readyState === 'loading') {

@@ -378,16 +378,18 @@ body {
   align-items: center;
   margin-bottom: 12px;
   gap: 8px;
+  width: 100%;
+  min-width: 0;
 }
 
 .nav-btn {
-  flex: 1;
+  flex: 0 0 auto;
   background: #ffffff;
   border: 1px solid var(--border-color);
   color: var(--text-primary);
   font-size: 14px;
   font-weight: 700;
-  padding: 10px 10px;
+  padding: 10px 12px;
   border-radius: var(--radius-md);
   cursor: pointer;
   transition: all 0.15s ease;
@@ -408,16 +410,23 @@ body {
 
 .card-quick-info {
   display: flex;
-  gap: 6px;
-  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .tag-badge {
+  display: inline-flex;
+  align-items: center;
   font-size: 12px;
   padding: 3px 8px;
   border-radius: 12px;
   font-weight: 700;
   white-space: nowrap;
+  line-height: 1.3;
 }
 
 .badge-result {
@@ -430,6 +439,137 @@ body {
   background: rgba(168, 85, 247, 0.12);
   color: #9333ea;
   border: 1px solid rgba(168, 85, 247, 0.25);
+}
+
+/* 轨别配色：拉流轨冷青蓝 / 转化轨珊瑚红 */
+.badge-mode.is-pull {
+  background: rgba(14, 165, 233, 0.12);
+  color: #0369a1;
+  border: 1px solid rgba(14, 165, 233, 0.28);
+}
+
+.badge-mode.is-convert {
+  background: rgba(255, 36, 66, 0.10);
+  color: #e01b37;
+  border: 1px solid rgba(255, 36, 66, 0.25);
+}
+
+/* 顶部导航栏挂车状态胶囊 */
+.badge-cart.is-attach {
+  background: #ECFDF5;
+  color: #065F46;
+  border: 1px solid #10B981;
+}
+
+.badge-cart.is-none {
+  background: #F1F5F9;
+  color: #334155;
+  border: 1px solid #94A3B8;
+}
+
+.badge-cart.is-pending {
+  background: #FFFBEB;
+  color: #92400E;
+  border: 1px solid #F59E0B;
+}
+
+/* 双模式共用挂车/不挂车醒目横幅 */
+.goods-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  margin-bottom: 12px;
+  font-size: 13px;
+  line-height: 1.4;
+  width: 100%;
+  box-sizing: border-box;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.goods-banner.is-attach {
+  background: #ECFDF5;
+  border: 1.5px solid #10B981;
+  color: #065F46;
+}
+
+.goods-banner.is-none {
+  background: #F1F5F9;
+  border: 1.5px solid #94A3B8;
+  color: #334155;
+}
+
+.goods-banner.is-pending {
+  background: #FFFBEB;
+  border: 1.5px solid #F59E0B;
+  color: #92400E;
+}
+
+.goods-banner-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.goods-banner-icon {
+  font-size: 17px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.goods-banner-content {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.goods-banner-title {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.goods-banner-title strong {
+  font-weight: 800;
+}
+
+.goods-banner-sub {
+  font-size: 11.5px;
+  opacity: 0.88;
+  line-height: 1.35;
+  margin-top: 2px;
+  word-break: break-word;
+}
+
+.btn-copy-goods {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  white-space: nowrap;
+  background: #10B981;
+  color: #ffffff;
+  border: 1px solid #059669;
+  border-radius: 999px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(16, 185, 129, 0.25);
+}
+
+.btn-copy-goods:active {
+  background: #059669;
+  transform: scale(0.96);
+}
+
+.btn-copy-goods.copied {
+  background: #065F46;
+  border-color: #064E3B;
 }
 
 /* 撞车预警条 */
@@ -2004,7 +2144,23 @@ body {
   }
   .nav-btn {
     font-size: 13px;
-    padding: 9px 6px;
+    padding: 8px 8px;
+    min-height: 40px;
+  }
+  .tag-badge {
+    font-size: 11px;
+    padding: 2px 7px;
+  }
+  .goods-banner {
+    padding: 9px 10px;
+    gap: 8px;
+  }
+  .goods-banner-title {
+    font-size: 12.5px;
+  }
+  .btn-copy-goods {
+    font-size: 11.5px;
+    padding: 6px 9px;
   }
 }
 .btn-img-mode-copy:active {
@@ -2239,6 +2395,7 @@ body {
       <div class="card-quick-info">
         <span id="badge-code" class="tag-badge badge-result" style="display: none;">r1</span>
         <span id="badge-mode" class="tag-badge badge-mode">模式一</span>
+        <span id="badge-cart" class="tag-badge badge-cart" style="display: none;"></span>
       </div>
       <button id="btn-next" class="nav-btn next-btn">下一条 ▶</button>
     </nav>
@@ -2246,6 +2403,18 @@ body {
     <div id="conflict-banner" class="conflict-alert" style="display: none;">
       <span class="alert-icon">⚠️</span>
       <span id="conflict-text">该卡片此前已被发布，请勿重复发帖！</span>
+    </div>
+
+    <!-- 双模式共用挂车/不挂车醒目横幅 -->
+    <div id="goods-banner" class="goods-banner" style="display: none;">
+      <div class="goods-banner-main">
+        <span id="goods-banner-icon" class="goods-banner-icon">🛒</span>
+        <div class="goods-banner-content">
+          <div id="goods-banner-title" class="goods-banner-title"></div>
+          <div id="goods-banner-sub" class="goods-banner-sub" style="display: none;"></div>
+        </div>
+      </div>
+      <button id="btn-copy-goods-search" class="btn-copy-goods" type="button" data-original-text="📋 复制搜品词" style="display: none;">📋 复制搜品词</button>
     </div>
 
     <main id="card-view" class="red-note-viewport">
@@ -2266,7 +2435,7 @@ body {
         <div id="preview-title" class="field-content font-bold" style="font-size:15px;font-weight:700;color:#222;margin-bottom:8px;"></div>
         <div id="preview-body" class="field-content font-reading" style="font-size:13px;line-height:1.6;color:#444;white-space:pre-wrap;margin-bottom:8px;"></div>
         <div id="preview-tags" class="field-content tag-chips-container" style="margin-top:4px;"></div>
-        <div style="margin-top:10px;padding-top:10px;border-top:1px dashed #ececee;">
+        <div id="preview-comment-wrap" style="margin-top:10px;padding-top:10px;border-top:1px dashed #ececee;">
           <div style="font-size:11px;font-weight:700;color:#888;margin-bottom:4px;">💬 置顶首评</div>
           <div id="preview-comment" class="field-content font-comment" style="font-size:12px;line-height:1.55;color:#555;white-space:pre-wrap;"></div>
         </div>
@@ -2317,8 +2486,10 @@ body {
         </div>
       </div>
       <div class="image-mode-copy-bar">
-        <button type="button" id="btn-img-copy-title" class="btn-img-mode-copy">📋 复制标题</button>
-        <button type="button" id="btn-img-copy-body-tags" class="btn-img-mode-copy">📋 复制正文+标签</button>
+        <button type="button" id="btn-img-copy-title" class="btn-img-mode-copy" data-original-text="📋 复制标题">📋 复制标题</button>
+        <button type="button" id="btn-img-copy-body-tags" class="btn-img-mode-copy" data-original-text="📋 复制正文+标签">📋 复制正文+标签</button>
+        <button type="button" id="btn-img-copy-body" class="btn-img-mode-copy" data-original-text="📋 复制正文" style="display: none;">📋 复制正文</button>
+        <button type="button" id="btn-img-copy-tags" class="btn-img-mode-copy" data-original-text="🏷️ 复制标签" style="display: none;">🏷️ 复制标签</button>
         <button type="button" id="btn-img-copy-comment" class="btn-img-mode-copy" data-original-text="💬 复制首评" style="display: none;">💬 复制首评</button>
       </div>
       <div id="image-mode-text-preview" style="background:#fff;border-radius:16px;padding:14px 16px;margin-bottom:14px;box-shadow:0 2px 10px rgba(0,0,0,0.04);">
@@ -2354,7 +2525,7 @@ body {
   </div>
 
   <script src="./data.js?v=20261213_ui_v23"></script>
-  <script src="./parse-md.js?v=20261213_ui_v23"></script>
-  <script src="./app.js?v=20261217_ui_v33"></script>
+  <script src="./parse-md.js?v=20261228_ui_v24"></script>
+  <script src="./app.js?v=20261228_ui_v43"></script>
 </body>
 </html>
