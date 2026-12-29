@@ -617,9 +617,17 @@ function checkCoverAndTitle({ coverLines = [], title = '', meta = '' }) {
     issues.push(`[标题字数超标] 标题超长 (${title.length} 字，必须 <= 20 字): ${title}`);
   }
 
-  // 完整版与导流禁词 + 无常模伪百分位硬阻断（标题与封面）
+  // 完整版与导流禁词 + 无常模伪百分位 + 封面/标题“免费测”广告脸硬阻断
   const fullVersionBanWords = SD.FULL_VERSION_BAN || [];
   const pseudoPctRegex = SD.PSEUDO_PERCENTILE_REGEX;
+  if (title && title.includes('免费测')) {
+    issues.push(`[广告脸拦截] 标题命中“免费测”广告脸禁词: "${title}"`);
+  }
+  coverLines.forEach((l, idx) => {
+    if (l.includes('免费测')) {
+      issues.push(`[广告脸拦截] 封面第 ${idx + 1} 行命中“免费测”广告脸禁词: "${l}"`);
+    }
+  });
   fullVersionBanWords.forEach((bw) => {
     if (title && title.includes(bw)) {
       issues.push(`[完整版与导流违规] 标题命中禁词 "${bw}": "${title}"`);
@@ -2245,6 +2253,24 @@ function runCli() {
       }
     }
   }
+
+  // 小工具挂载配额与标签剧透预警
+  const toolCards = validCards.filter(c => /(?:^|[｜|])挂载=小工具(?:[｜|`\r\n]|$)/.test(c.meta || ''));
+  if (toolCards.length > 2) {
+    allAdvisories.push({
+      card: '全批',
+      text: `[WARN 小工具超限] 全批挂载=小工具 共 ${toolCards.length} 篇，超过每批 ≤2 篇上限`
+    });
+  }
+  toolCards.forEach(c => {
+    const rName = c.ssotResult && c.ssotResult.name ? c.ssotResult.name.trim() : '';
+    if (rName && (c.tags || []).some(t => t.replace(/^#/, '').includes(rName))) {
+      allAdvisories.push({
+        card: c.cardNum,
+        text: `[WARN 小工具标签剧透] 挂载=小工具 建议标签位3改用场景词，避免剧透结果名 "${rName}"`
+      });
+    }
+  });
 
   if (AUTO_FIX || hasAutoHealed) {
     fs.writeFileSync(filePath, refinedParts.join(''), 'utf8');
