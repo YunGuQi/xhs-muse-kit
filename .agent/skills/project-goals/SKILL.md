@@ -39,5 +39,8 @@ description: 本项目及各子系统的量化验收门槛、无头 JSON 报告�
 
 | 子系统 | 验证入口 | 单步/全套耗时 | 最新实测状态 |
 | :--- | :--- | :--- | :--- |
+| **S1 测算引擎与分发矩阵** (`s1-test-platform`) | `cd design/test-platform && npm run check:single` / `npm run check:full` | 单步 `1.4s` (`<= 15s`)；全套无头 `check:full` `4.0s` (`<= 60s`) | `PASS` (`determinism_rate: 1.0`, `error_interception_rate: 1.0`, `39/39` 通过, 含 `destined-lover-quiz` vitest 联动与冻结/DLP守卫) |
 | **S2 草稿发布中控台** (`s2-draft-console`) | `cd design/xhs-draft-console && npm run check:single` / `npm run check:full` / `npm run check:build` | 单步 `14.6s` (`<= 15s`)；全套无头 `check:full` `24.6s` (`<= 60s`)；独立构建 `check:build` `63.1s` (独立以 `0 Error` 验收) | `PASS` (`determinism_rate: 1.0`, `error_interception_rate: 1.0`, `154/154` 通过, `build 0 Error`) |
+| **S3 监控与数据漏斗** (`s3-ops-monitor`) | `cd design/xhs-ops-monitor && npm run check:single` / `npm run check:full` | 单步 `2.4s` (`<= 15s`)；全套无头 `check:full` `4.2s` (`<= 60s`) | `PASS` (`determinism_rate: 1.0`, `error_interception_rate: 1.0`, `53/53` 通过) |
+| **RO 发布与合规工作流** (`redbook-operate`) | `cd redbook-operate && uv run python scripts/headless_check.py --scope single` / `--scope full` | 单步 `0.6s` (`<= 15s`)；全套无头 `full` `28.5s` (`<= 60s`) | `PASS` (`determinism_rate: 1.0`, `error_interception_rate: 1.0`, `95/95` 通过, 含跨盘符预检/合规/防风控/CDP前熔断) |
 | **双层园丁查形** (`gardener-shape-check`) | `node scripts/gardener-check.mjs --root . --json` | `0.84s` (`<= 5s`) | `PASS` (全量扫描 `SKILL.md` 与 `references/*.md`（按需参考库白名单豁免）全数达标，核心接缝快检通过，零临时文件残留) |
