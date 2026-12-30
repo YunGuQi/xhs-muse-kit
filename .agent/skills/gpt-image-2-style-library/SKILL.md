@@ -13,10 +13,9 @@ Use this skill to turn a user's image-generation intent into a production-ready 
 
 Example request: `用 gpt-image-2-style-library 技能生成城市生命系统图谱`
 
-## Reference
+## Reference (On-Demand Retrieval Only)
 
-- Read `references/style-library.md` before choosing a template or style.
-- The reference is generated from `data/style-library.json` in the repository.
+- **按需检索（不进创作期默认上下文）**：仅在明确需要挑选生图模板或风格标签时按需检索 `references/style-library.md`（由仓库 `data/style-library.json` 生成），创作文案或常规流程严禁全量加载。
 - Prefer the reference over memory when template names, categories, covers, or style tags matter.
 
 ## Workflow

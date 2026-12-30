@@ -15,6 +15,7 @@
 const fs = require('fs');
 const path = require('path');
 const SD = require(path.join(__dirname, 'skill-data.js'));
+const SemiJudge = require(path.join(__dirname, 'semi-judge-seam.js'));
 
 // 去标点字符集（写死）：中文标点 ，。！？、；：·—…～“”‘’【】 ；英文标点 ,.!?;:"'[] ；所有空白字符（空格、换行、制表符）
 const STRIP_PUNCT_REGEX = /[，。！？、；：·—…～“”‘’【】\,\.\!\?\;\:\"\'\[\]\s]/g;
@@ -1348,29 +1349,10 @@ function checkBatchCircuitBreakers(cardList = []) {
     }
   });
 
-  // ── 硬检查 2：连续 3 篇句式骨架结构模式不完全相同 ──
-  const classifyLine = (line) => {
-    if (/[“"'].{4,}[”"']/.test(line)) return 'D'; // Dialogue 原声对话
-    if (/手抖|手心|伸手|心疼|悬在|冷汗|编借口|本能|冷眼/.test(line)) return 'P'; // Physical 身体/生理动作
-    if (/【.*】|卡片|锁屏|截图|底气|铠甲|撑伞/.test(line)) return 'Q'; // Quote 金句道具
-    if (/下班|走人|关机|反锁|锁门|泡脚|洗菜|免打扰|推了|删了|换锁/.test(line)) return 'A'; // Action 生活定格
-    if (/[？?吗吧]|对暗号|怎么推|集合|认领/.test(line)) return 'I'; // Interaction 互动暗号
-    return 'E'; // Narrative Event 日常事件叙述
-  };
-
-  const skeletons = cardList.map(c => {
-    if (!c.bodyLines || c.bodyLines.length === 0) return 'EMPTY';
-    return c.bodyLines.map(classifyLine).join('->');
-  });
-
-  for (let i = 0; i < skeletons.length - 2; i++) {
-    const s1 = skeletons[i];
-    const s2 = skeletons[i + 1];
-    const s3 = skeletons[i + 2];
-    if (s1 !== 'EMPTY' && s1 === s2 && s2 === s3) {
-      hardIssues.push(`[批次同构] 连续 3 篇卡片 (卡 ${cardList[i].cardNum}, ${cardList[i + 1].cardNum}, ${cardList[i + 2].cardNum}) 句式骨架模式完全相同: [${s1}]，必须打破流水线同构结构！`);
-    }
-  }
+  // ── 硬检查 2 & ⑥：复用跨界半判断护栏共用接缝（连续 3 篇骨架同构 + 末行反问占比 + “你敢”拦截） ──
+  const semiRes = SemiJudge.evaluateSemiJudgeBatch(cardList, { requireMeta: false });
+  const skeletons = semiRes.skeletons;
+  semiRes.hardIssues.forEach((msg) => hardIssues.push(msg));
 
   // ── 硬检查 3：封面结构统计与 6-2-6 夹心病批次熔断 (AC-20.3) ──
   let count626 = 0;
@@ -1649,36 +1631,17 @@ function checkBatchCircuitBreakers(cardList = []) {
     }
   }
 
-  // ⑥ 反问句统计（分两栏）
-  let lastLineQuestionCount = 0;
-  let totalQuestionCount = 0;
-  cardList.forEach(c => {
-    const lines = c.bodyLines || [];
-    if (lines.length > 0) {
-      const lastLine = lines[lines.length - 1].trim();
-      if (/[？?吗]/.test(lastLine)) lastLineQuestionCount++;
-    }
-    if (lines.some(l => /[？?]/.test(l))) {
-      totalQuestionCount++;
-    }
-  });
+  // ⑥ 反问句统计（由共用接缝计算并输出）
+  const lastLineQuestionCount = semiRes.question.lastLineCount;
+  const totalQuestionCount = semiRes.question.totalCount;
+  const maxLastLineQuestion = semiRes.question.maxAllowed;
+  const questionPass = semiRes.question.pass;
 
   // ── 降级参考指标统计（仅看板展示，不阻塞） ──
   const hezheCards = cardList.filter(c => c.bodyLines && c.bodyLines.some(l => l.includes('合着')));
   const cechuHeadCards = cardList.filter(c => c.bodyLines && c.bodyLines.length > 0 && /^测出/.test(c.bodyLines[0].trim()));
   const tauntingCards = cardList.filter(c => c.bodyLines && c.bodyLines.some(l => l.includes('你敢')));
   const youCards = cardList.filter(c => c.bodyLines && c.bodyLines.some(l => l.includes('你呢')));
-
-  const maxLastLineQuestion = Math.max(1, Math.floor(total * 0.25));
-  let questionPass = true;
-  if (tauntingCards.length > 0) {
-    questionPass = false;
-    hardIssues.push(`[语气违规] 发现 ${tauntingCards.length} 篇包含“你敢”爹味逼问句，全文绝对禁用！`);
-  }
-  if (total >= 4 && lastLineQuestionCount > maxLastLineQuestion) {
-    questionPass = false;
-    hardIssues.push(`[批次同构] 末行反问句篇数超标: 末行反问达到 ${lastLineQuestionCount}/${total} 篇，上限为 <= 25% 即 ${maxLastLineQuestion} 篇！`);
-  }
 
   const oralWords = SD.ORAL_PERTURBATION_WORDS || [];
   const matchedMemes = new Set();
