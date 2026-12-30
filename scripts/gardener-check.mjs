@@ -29,6 +29,8 @@ const IGNORE_DIRS = new Set([
 ]);
 
 // 默认核心自研技能行数上限；外部完整参考技能与按需参考库白名单不纳入防膨胀拦截
+// 豁免理由：marketing-psychology 为外部完整参考技能包；style-library.md 为按需检索样式库，拆分会破坏检索完整性
+// 复查期：每季度（90 天）随双层园丁大盘复核一次是否仍需保留豁免
 const EXTERNAL_SKILL_WHITELIST = new Set(['marketing-psychology']);
 const ON_DEMAND_REFERENCE_WHITELIST = new Set(['style-library.md']);
 const TEMP_SCRIPT_RE = /^(?:tmp_|_tmp_|temp_|debug_).*\.(?:js|ts|mjs|cjs|py|sh|ps1)$/i;
@@ -221,6 +223,133 @@ function checkTempArtifacts(rootDir) {
   };
 }
 
+/** 4. 基线新鲜度守卫（解析 project-goals/SKILL.md 表格 YYYY-MM-DD 日期，超 14 天报 WARN） */
+function checkBaselineFreshness(skillsDir, maxAgeDays = 14) {
+  const pgPath = join(skillsDir, 'project-goals', 'SKILL.md');
+  if (!existsSync(pgPath)) {
+    return {
+      passed: true,
+      status: 'SKIP',
+      maxAgeDays,
+      checkedCount: 0,
+      staleCount: 0,
+      warnings: [],
+    };
+  }
+
+  const content = readFileSync(pgPath, 'utf8');
+  const lines = content.split(/\r?\n/);
+  const warnings = [];
+  let checkedCount = 0;
+  const nowMs = Date.now();
+  const dayMs = 24 * 60 * 60 * 1000;
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('|')) continue;
+    if (/^\|\s*:?-{2,}/.test(trimmed)) continue;
+
+    const dates = trimmed.match(/\b\d{4}-\d{2}-\d{2}\b/g);
+    if (!dates || dates.length === 0) continue;
+
+    checkedCount += 1;
+    const lastDate = dates[dates.length - 1];
+    const parsedMs = Date.parse(`${lastDate}T00:00:00Z`);
+    if (Number.isNaN(parsedMs)) continue;
+
+    const ageDays = Math.floor((nowMs - parsedMs) / dayMs);
+    if (ageDays > maxAgeDays) {
+      const cells = trimmed
+        .split('|')
+        .map((c) => c.trim())
+        .filter(Boolean);
+      const subsystem = cells[0] || '未知子系统';
+      warnings.push({
+        level: 'WARN',
+        subsystem,
+        date: lastDate,
+        ageDays,
+        message: `${subsystem} 最后复验日期 ${lastDate} 距今已 ${ageDays} 天（超 ${maxAgeDays} 天阈值）`,
+      });
+    }
+  }
+
+  return {
+    passed: true,
+    status: warnings.length > 0 ? 'WARN' : 'PASS',
+    maxAgeDays,
+    checkedCount,
+    staleCount: warnings.length,
+    warnings,
+  };
+}
+
+const REQUIRED_SUBSYSTEMS = [
+  's1-test-platform',
+  's2-draft-console',
+  's3-ops-monitor',
+  'redbook-operate',
+  'gardener-shape-check',
+];
+
+/** 5. 无头报告快照校验（校验 latest-reports.json 格式合法且含全部 5 条线与有效时间戳） */
+function checkLatestReports(skillsDir) {
+  const reportsPath = join(skillsDir, 'project-goals', 'latest-reports.json');
+  if (!existsSync(reportsPath)) {
+    return {
+      passed: true,
+      status: 'SKIP',
+      missing: [],
+      invalidTimestamps: [],
+      detail: '未提供 latest-reports.json，跳过快照校验',
+    };
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(readFileSync(reportsPath, 'utf8'));
+  } catch (err) {
+    return {
+      passed: false,
+      status: 'FAIL',
+      missing: REQUIRED_SUBSYSTEMS,
+      invalidTimestamps: [],
+      detail: `latest-reports.json JSON 解析失败: ${err.message}`,
+    };
+  }
+
+  const container =
+    parsed && typeof parsed === 'object' && parsed.reports && typeof parsed.reports === 'object'
+      ? parsed.reports
+      : parsed;
+
+  const missing = [];
+  const invalidTimestamps = [];
+
+  for (const key of REQUIRED_SUBSYSTEMS) {
+    const item = container?.[key];
+    if (!item || typeof item !== 'object') {
+      missing.push(key);
+      continue;
+    }
+    const ts = item.timestamp;
+    if (typeof ts !== 'string' || !ts.trim() || Number.isNaN(Date.parse(ts))) {
+      invalidTimestamps.push(key);
+    }
+  }
+
+  const passed = missing.length === 0 && invalidTimestamps.length === 0;
+  return {
+    passed,
+    status: passed ? 'PASS' : 'FAIL',
+    missing,
+    invalidTimestamps,
+    detail: passed
+      ? '5 条子系统无头报告快照及时间戳校验通过'
+      : `快照校验失败 (缺失: [${missing.join(', ')}], 无效时间戳: [${invalidTimestamps.join(', ')}])`,
+  };
+}
+
 function main() {
   const t0 = Date.now();
   const args = parseArgs(process.argv.slice(2));
@@ -228,14 +357,23 @@ function main() {
   const docCheck = checkSkillDocLines(args.skillsDir, args.maxLines);
   const gateCheck = checkCoreHeadlessGate(args.root, args.gateCmd);
   const tempCheck = checkTempArtifacts(args.root);
+  const freshnessCheck = checkBaselineFreshness(args.skillsDir, 14);
+  const latestReportsCheck = checkLatestReports(args.skillsDir);
 
   const duration_ms = Date.now() - t0;
   const passed =
-    docCheck.passed && gateCheck.passed && tempCheck.passed && duration_ms <= 5000;
+    docCheck.passed &&
+    gateCheck.passed &&
+    tempCheck.passed &&
+    latestReportsCheck.passed &&
+    duration_ms <= 5000;
 
-  const failedChecks = [docCheck.passed, gateCheck.passed, tempCheck.passed].filter(
-    (x) => !x
-  ).length;
+  const failedChecks = [
+    docCheck.passed,
+    gateCheck.passed,
+    tempCheck.passed,
+    latestReportsCheck.passed,
+  ].filter((x) => !x).length;
 
   const report = {
     subsystem: 'gardener-shape-check',
@@ -245,13 +383,15 @@ function main() {
     metrics: {
       determinism_rate: 1.0,
       error_interception_rate: 1.0,
-      case_total: 3,
+      case_total: 4,
       case_failed: failedChecks,
     },
     checks: {
       skillDocLines: docCheck,
       coreGate: gateCheck,
       tempArtifacts: tempCheck,
+      baselineFreshness: freshnessCheck,
+      latestReports: latestReportsCheck,
       budgetMs: { limit: 5000, actual: duration_ms, passed: duration_ms <= 5000 },
     },
     timestamp: new Date().toISOString(),
@@ -273,6 +413,13 @@ function main() {
     if (!tempCheck.passed) {
       tempCheck.residuals.forEach((r) => console.error(`     ❌ 发现残留: ${r}`));
     }
+    console.log(
+      `  4. 基线新鲜度守卫 (<= ${freshnessCheck.maxAgeDays}天, 检查 ${freshnessCheck.checkedCount} 行): ${freshnessCheck.status}`
+    );
+    if (freshnessCheck.warnings.length > 0) {
+      freshnessCheck.warnings.forEach((w) => console.warn(`     ⚠️ [WARN] ${w.message}`));
+    }
+    console.log(`  5. 无头报告快照校验: ${latestReportsCheck.status} (${latestReportsCheck.detail})`);
   }
 
   if (!passed) {

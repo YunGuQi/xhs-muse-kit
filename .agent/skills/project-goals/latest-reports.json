@@ -1,0 +1,119 @@
+{
+  "generated_at": "2026-12-30T11:34:55Z",
+  "reports": {
+    "s1-test-platform": {
+      "subsystem": "s1-test-platform",
+      "scope": "full",
+      "passed": true,
+      "duration_ms": 4018,
+      "metrics": {
+        "determinism_rate": 1,
+        "error_interception_rate": 1,
+        "case_total": 39,
+        "case_failed": 0
+      },
+      "timestamp": "2026-12-30T11:34:43Z"
+    },
+    "s2-draft-console": {
+      "subsystem": "s2-draft-console",
+      "scope": "full",
+      "passed": true,
+      "duration_ms": 18226,
+      "metrics": {
+        "determinism_rate": 1,
+        "error_interception_rate": 1,
+        "case_total": 158,
+        "case_failed": 0
+      },
+      "checks": {
+        "vitest": {
+          "passed": true,
+          "total": 153,
+          "failed": 0,
+          "duration_ms": 18215
+        },
+        "determinism": {
+          "passed": true,
+          "hash1": "5f5a9c05d4620842fa9fa90b42d634faa7d51286b154b9d3819286b64766dc35",
+          "hash2": "5f5a9c05d4620842fa9fa90b42d634faa7d51286b154b9d3819286b64766dc35"
+        },
+        "interception": {
+          "passed": true,
+          "intercepted": 4,
+          "total": 4
+        }
+      },
+      "timestamp": "2026-12-30T11:33:34.405Z"
+    },
+    "s3-ops-monitor": {
+      "subsystem": "s3-ops-monitor",
+      "scope": "full",
+      "passed": true,
+      "duration_ms": 3805,
+      "metrics": {
+        "determinism_rate": 1,
+        "error_interception_rate": 1,
+        "case_total": 53,
+        "case_failed": 0
+      },
+      "timestamp": "2026-12-30T11:33:19Z"
+    },
+    "redbook-operate": {
+      "subsystem": "redbook-operate",
+      "scope": "full",
+      "passed": true,
+      "duration_ms": 28478,
+      "metrics": {
+        "determinism_rate": 1.0,
+        "error_interception_rate": 1.0,
+        "case_total": 95,
+        "case_failed": 0
+      },
+      "timestamp": "2026-12-30T11:34:07Z"
+    },
+    "gardener-shape-check": {
+      "subsystem": "gardener-shape-check",
+      "scope": "single",
+      "passed": true,
+      "duration_ms": 604,
+      "metrics": {
+        "determinism_rate": 1,
+        "error_interception_rate": 1,
+        "case_total": 4,
+        "case_failed": 0
+      },
+      "checks": {
+        "skillDocLines": {
+          "passed": true,
+          "checkedCount": 84,
+          "maxLines": 250,
+          "violations": []
+        },
+        "coreGate": {
+          "passed": true,
+          "mode": "seam-fast",
+          "detail": "跨界无头接缝确定性与异常拦截快检通过"
+        },
+        "tempArtifacts": {
+          "passed": true,
+          "count": 0,
+          "residuals": []
+        },
+        "baselineFreshness": {
+          "passed": true,
+          "status": "PASS",
+          "maxAgeDays": 14,
+          "checkedCount": 5,
+          "staleCount": 0,
+          "warnings": []
+        },
+        "budgetMs": {
+          "limit": 5000,
+          "actual": 604,
+          "passed": true
+        }
+      },
+      "timestamp": "2026-12-30T11:34:48.112Z"
+    }
+  }
+}
