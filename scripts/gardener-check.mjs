@@ -28,8 +28,9 @@ const IGNORE_DIRS = new Set([
   '.tmp',
 ]);
 
-// 默认核心自研技能行数上限；外部完整参考技能（如 marketing-psychology）不纳入自研防膨胀强制拦截
+// 默认核心自研技能行数上限；外部完整参考技能与按需参考库白名单不纳入防膨胀拦截
 const EXTERNAL_SKILL_WHITELIST = new Set(['marketing-psychology']);
+const ON_DEMAND_REFERENCE_WHITELIST = new Set(['style-library.md']);
 const TEMP_SCRIPT_RE = /^(?:tmp_|_tmp_|temp_|debug_).*\.(?:js|ts|mjs|cjs|py|sh|ps1)$/i;
 
 function parseArgs(argv) {
@@ -67,23 +68,39 @@ function checkSkillDocLines(skillsDir, maxLines) {
     return { passed: true, checkedCount: 0, violations: [] };
   }
 
+  const checkFileLines = (skillName, filePath) => {
+    checkedCount += 1;
+    const content = readFileSync(filePath, 'utf8');
+    const lineCount = content.split(/\r?\n/).length;
+    if (lineCount > maxLines) {
+      violations.push({
+        skill: skillName,
+        path: relative(skillsDir, filePath).replace(/\\/g, '/'),
+        lines: lineCount,
+        maxLines,
+      });
+    }
+  };
+
   const entries = readdirSync(skillsDir, { withFileTypes: true });
   for (const ent of entries) {
     if (!ent.isDirectory() || IGNORE_DIRS.has(ent.name)) continue;
     if (EXTERNAL_SKILL_WHITELIST.has(ent.name)) continue;
-    const skillMd = join(skillsDir, ent.name, 'SKILL.md');
-    if (!existsSync(skillMd)) continue;
 
-    checkedCount += 1;
-    const content = readFileSync(skillMd, 'utf8');
-    const lineCount = content.split(/\r?\n/).length;
-    if (lineCount > maxLines) {
-      violations.push({
-        skill: ent.name,
-        path: relative(skillsDir, skillMd).replace(/\\/g, '/'),
-        lines: lineCount,
-        maxLines,
-      });
+    const skillMd = join(skillsDir, ent.name, 'SKILL.md');
+    if (existsSync(skillMd)) {
+      checkFileLines(ent.name, skillMd);
+    }
+
+    // 同时扫描 references/*.md，豁免按需检索白名单（如 style-library.md）
+    const refsDir = join(skillsDir, ent.name, 'references');
+    if (existsSync(refsDir)) {
+      const refFiles = readdirSync(refsDir, { withFileTypes: true });
+      for (const rf of refFiles) {
+        if (!rf.isFile() || !rf.name.toLowerCase().endsWith('.md')) continue;
+        if (ON_DEMAND_REFERENCE_WHITELIST.has(rf.name)) continue;
+        checkFileLines(ent.name, join(refsDir, rf.name));
+      }
     }
   }
 

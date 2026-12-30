@@ -1349,10 +1349,12 @@ function checkBatchCircuitBreakers(cardList = []) {
     }
   });
 
-  // ── 硬检查 2 & ⑥：复用跨界半判断护栏共用接缝（连续 3 篇骨架同构 + 末行反问占比 + “你敢”拦截） ──
-  const semiRes = SemiJudge.evaluateSemiJudgeBatch(cardList, { requireMeta: false });
+  // ── 硬检查 2 & ⑥：复用跨界半判断护栏共用接缝（连续 3 篇骨架同构 + 末行反问占比 + “你敢”拦截 + 元数据完整性） ──
+  const hasAnyMeta = cardList.some((c) => typeof c.meta === 'string' ? c.meta.trim().length > 0 : Boolean(c.meta));
+  const semiRes = SemiJudge.evaluateSemiJudgeBatch(cardList, { requireMeta: hasAnyMeta });
   const skeletons = semiRes.skeletons;
   semiRes.hardIssues.forEach((msg) => hardIssues.push(msg));
+  (semiRes.warnings || []).forEach((w) => styleAdvisories.push(w));
 
   // ── 硬检查 3：封面结构统计与 6-2-6 夹心病批次熔断 (AC-20.3) ──
   let count626 = 0;

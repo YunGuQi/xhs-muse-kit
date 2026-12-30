@@ -36,6 +36,7 @@ function extractCardSkeleton(bodyOrLines) {
 /**
  * 校验单卡机读元数据四字段完整性：cardId / 切片 / 商品 / 状态
  * 注意：`状态=` 允许值为空字符串（表示待发布），但必须显式声明 `状态` 键。
+ * 兼容解析后的对象（ParsedMeta）或原始元数据行字符串（`cardId=...｜切片=...`）。
  */
 function validateMetaFields(meta) {
   const errors = [];
@@ -45,13 +46,36 @@ function validateMetaFields(meta) {
       errors: ['缺 cardId', '缺切片', '缺商品', '缺状态'],
     };
   }
-  const fields = meta.fields || {};
-  const cardId = meta.cardId ?? fields.cardId;
-  const slice = meta.slice ?? fields['切片'];
-  const goods = meta.goods ?? fields['商品'];
+  let normalized = meta;
+  if (typeof meta === 'string') {
+    const raw = meta.replace(/^`|`$/g, '').trim();
+    if (!raw) {
+      return {
+        valid: false,
+        errors: ['缺 cardId', '缺切片', '缺商品', '缺状态'],
+      };
+    }
+    const fields = {};
+    for (const part of raw.split(/[｜|]/)) {
+      const i = part.indexOf('=');
+      if (i <= 0) continue;
+      fields[part.slice(0, i).trim()] = part.slice(i + 1).trim();
+    }
+    normalized = {
+      fields,
+      cardId: fields.cardId,
+      slice: fields['切片'],
+      goods: fields['商品'],
+      statusRaw: fields['状态'],
+    };
+  }
+  const fields = normalized.fields || {};
+  const cardId = normalized.cardId ?? fields.cardId;
+  const slice = normalized.slice ?? fields['切片'];
+  const goods = normalized.goods ?? fields['商品'];
   const hasStatusKey =
     Object.prototype.hasOwnProperty.call(fields, '状态') ||
-    meta.statusRaw !== undefined;
+    normalized.statusRaw !== undefined;
 
   if (!cardId || !String(cardId).trim()) errors.push('缺 cardId');
   if (!slice || !String(slice).trim()) errors.push('缺切片');
@@ -91,9 +115,10 @@ function evaluateSemiJudgeBatch(cardList, options = {}) {
   const requireMeta = Boolean(options.requireMeta);
 
   const hardIssues = [];
+  const warnings = [];
   const cardMetaResults = [];
 
-  // 1. 连续 3 篇句式骨架复读计数与拦截
+  // 1. 连续 3 篇句式骨架复读计数与拦截（纯默认 E 类降级为 warnings，避免误杀正常叙述）
   const skeletons = cards.map((c) => extractCardSkeleton(normalizeBodyLines(c)));
   const repeatedSkeletonRuns = [];
   for (let i = 0; i < skeletons.length - 2; i++) {
@@ -104,14 +129,21 @@ function evaluateSemiJudgeBatch(cardList, options = {}) {
       const id1 = cards[i].cardNum ?? cards[i].cardId ?? i + 1;
       const id2 = cards[i + 1].cardNum ?? cards[i + 1].cardId ?? i + 2;
       const id3 = cards[i + 2].cardNum ?? cards[i + 2].cardId ?? i + 3;
-      repeatedSkeletonRuns.push({
-        indices: [i, i + 1, i + 2],
-        cardIds: [id1, id2, id3],
-        skeleton: s1,
-      });
-      hardIssues.push(
-        `[批次同构] 连续 3 篇卡片 (卡 ${id1}, ${id2}, ${id3}) 句式骨架模式完全相同: [${s1}]，必须打破流水线同构结构！`
-      );
+      const isDefaultEOnly = /^(?:E->)*E$/.test(s1);
+      if (isDefaultEOnly) {
+        warnings.push(
+          `[骨架提示] 连续 3 篇卡片 (卡 ${id1}, ${id2}, ${id3}) 均落入默认 E 类叙述 [${s1}]，建议人工复核节奏层次（不作硬拦截）`
+        );
+      } else {
+        repeatedSkeletonRuns.push({
+          indices: [i, i + 1, i + 2],
+          cardIds: [id1, id2, id3],
+          skeleton: s1,
+        });
+        hardIssues.push(
+          `[批次同构] 连续 3 篇卡片 (卡 ${id1}, ${id2}, ${id3}) 句式骨架模式完全相同: [${s1}]，必须打破流水线同构结构！`
+        );
+      }
     }
   }
 
@@ -172,6 +204,7 @@ function evaluateSemiJudgeBatch(cardList, options = {}) {
   return {
     pass: hardIssues.length === 0,
     hardIssues,
+    warnings,
     skeletons,
     repeatedSkeletonRuns,
     skeletonPass: repeatedSkeletonRuns.length === 0,
