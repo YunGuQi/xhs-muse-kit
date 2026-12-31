@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>深度情绪内耗检测</title>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- 1. 首页 -->
+    <section id="view-home" class="view active">
+      <div class="hero-badge">纯离线免费版 · 15 题精测</div>
+      <h1 class="hero-title">深度情绪内耗检测</h1>
+      <p class="hero-subtitle">测测你每天的精神电量，究竟被哪几种隐形情绪悄悄偷走了</p>
+
+      <div class="intro-card">
+        <div class="intro-item">· 4 维内耗雷达：高敏感、反刍思维、讨好型、边界感</div>
+        <div class="intro-item">· 16 种情绪人格：精准定位你的内耗主型与能量消耗账单</div>
+        <div class="intro-item">· 一键生成晒图卡：可保存结果海报分享或自留复盘</div>
+      </div>
+
+      <button type="button" id="btn-start" class="primary-btn">开始 15 题检测 →</button>
+    </section>
+
+    <!-- 2. 答题页 -->
+    <section id="view-quiz" class="view">
+      <header class="quiz-header">
+        <button type="button" id="btn-back-home" class="ghost-btn">返回首页</button>
+        <span class="branch-pill">情绪内耗检测</span>
+        <span id="quiz-progress-text" class="progress-text">1 / 15</span>
+      </header>
+      <div class="progress-track">
+        <div id="quiz-progress-bar" class="progress-fill"></div>
+      </div>
+
+      <main class="quiz-card">
+        <h2 id="question-title" class="question-title"></h2>
+        <div id="options-list" class="options-list"></div>
+      </main>
+
+      <footer class="quiz-footer">
+        <button type="button" id="btn-prev-q" class="secondary-btn" disabled>上一题</button>
+      </footer>
+    </section>
+
+    <!-- 3. 结果页 -->
+    <section id="view-result" class="view">
+      <div class="result-hero">
+        <div class="res-badge">你的情绪内耗主型</div>
+        <h2 class="res-name" id="res-title"></h2>
+        <p class="res-quote" id="res-quote"></p>
+      </div>
+
+      <div id="res-tags" class="keyword-row"></div>
+
+      <div class="section-card">
+        <h3 class="section-heading">四维内耗能量指数</h3>
+        <div id="dim-bars" class="dim-bars"></div>
+      </div>
+
+      <div class="section-card">
+        <h3 class="section-heading">内耗画像解析</h3>
+        <p class="body-text" id="res-desc"></p>
+      </div>
+
+      <div class="result-actions">
+        <button type="button" id="btn-save-poster" class="primary-btn">生成并保存晒图卡</button>
+        <button type="button" id="btn-retry" class="secondary-btn">再测一次</button>
+      </div>
+    </section>
+
+    <!-- 4. 晒图保存降级弹窗 -->
+    <div id="poster-modal" class="modal hidden">
+      <div class="modal-backdrop"></div>
+      <div class="modal-content">
+        <div class="modal-header">
+          <span>长按下方图片保存到相册</span>
+          <button type="button" id="btn-close-modal" class="ghost-btn">关闭</button>
+        </div>
+        <img id="poster-preview-img" class="poster-preview" src="" alt="晒图卡" />
+        <div id="poster-tip" class="poster-tip">若自动保存未弹出，请直接长按图片保存</div>
+      </div>
+    </div>
+  </div>
+
+  <canvas id="poster-canvas" width="750" height="1040" class="hidden"></canvas>
+
+  <script src="./js/data.js"></script>
+  <script src="./js/engine.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
