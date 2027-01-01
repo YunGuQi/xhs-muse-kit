@@ -145,6 +145,61 @@ function parseTrackAndPlay(meta = '', surroundingText = '') {
   return { track, play };
 }
 
+/**
+ * 解析规则版本（优先级：CLI --rules > 文件头前30行 规则版本=v2 > 默认 v1）
+ */
+function resolveRuleVersion(argv = [], content = '') {
+  const idx = argv.indexOf('--rules');
+  if (idx >= 0) {
+    const val = argv[idx + 1];
+    if (!val || val.startsWith('--') || !['v1', 'v2'].includes(val)) {
+      throw new Error(`非法 --rules 参数: "${val || ''}"，仅支持 v1 或 v2`);
+    }
+    return { ruleVersion: val, source: 'cli' };
+  }
+  const headLines = String(content || '').split(/\r?\n/).slice(0, 30).join('\n');
+  const m = headLines.match(/(?:^|\n)\s*(?:>\s*)?(?:\*\*)?(?:规则版本|rules)(?:\*\*)?\s*[:=：]\s*(?:\*\*)?\s*(v1|v2)\b/i);
+  if (m) {
+    return { ruleVersion: m[1].toLowerCase(), source: 'header' };
+  }
+  return { ruleVersion: 'v1', source: 'default' };
+}
+
+/**
+ * 判断标题是否为 V2 直白型标题（含显性测试/品类锚点，或直述痛点/冲突/人群/提问）
+ */
+function isDirectTitle(title = '') {
+  const t = String(title || '').trim();
+  if (!t) return false;
+  return /(测|自测|测试|测评|人格|原型|维度|报告|雷达|图鉴|账单|城市|神明|内耗|讨好|边界|委屈|憋屈|崩溃|破防|焦虑|消耗|职场|同事|老板|领导|父母|伴侣|对象|朋友|闺蜜|原生|打工人|老好人|高敏感|为什么|是不是|到底|哪[种个挂]|怎么总是|越.+越|一.+就|每次|总是|不敢|不会拒绝|装没看见|忍气)/.test(t);
+}
+
+/**
+ * 解析账号轨（优先 CLI --account > 文件头前30行 账号= / > **账号**：）
+ * 返回 { accountName, accountTrack: 'old' | 'new' | 'unknown' }
+ */
+function resolveAccountTrack(argv = [], content = '') {
+  let accountName = '';
+  const idx = argv.indexOf('--account');
+  if (idx >= 0 && argv[idx + 1] && !argv[idx + 1].startsWith('--')) {
+    accountName = argv[idx + 1].trim();
+  }
+  if (!accountName) {
+    const headLines = String(content || '').split(/\r?\n/).slice(0, 30).join('\n');
+    const m = headLines.match(/(?:^|\n)\s*(?:>\s*)?(?:\*\*)?账号(?:\*\*)?\s*[:=：]\s*(?:\*\*)?([^\r\n|*`]+)/);
+    if (m) {
+      accountName = m[1].trim();
+    }
+  }
+  let accountTrack = 'unknown';
+  if (/^安安|安安_/.test(accountName)) {
+    accountTrack = 'old';
+  } else if (/^新号|新号_/.test(accountName)) {
+    accountTrack = 'new';
+  }
+  return { accountName, accountTrack };
+}
+
 // 缓存全 6 测真源结果名及合法「XX型恋人」称谓白名单，防止误伤真源合法词（如 守界型恋人）
 const _whitelistCache = new Map();
 function collectValidResultWhitelist(rootDir) {
@@ -795,7 +850,7 @@ function checkCoverAndTitle({ coverLines = [], title = '', meta = '' }) {
 /**
  * 2. 正文硬门禁与人味分析（支持拉流/转化双轨分流、悟道分层与三连苦情排比提示）
  */
-function checkBody({ bodyLines = [], coverLines = [], title = '', ssotResult = null, track = '', play = '' }) {
+function checkBody({ bodyLines = [], coverLines = [], title = '', ssotResult = null, track = '', play = '', ruleVersion = 'v1', accountTrack = 'unknown' }) {
   const issues = [];
   const advisories = [];
   if (!bodyLines || bodyLines.length === 0) return { issues, advisories, pass: true };
@@ -863,10 +918,20 @@ function checkBody({ bodyLines = [], coverLines = [], title = '', ssotResult = n
     }
   });
 
-  // 第二人称说教句式排查（引号外他人对话原声除外）
+  // 第二人称说教句式排查（引号外他人对话原声除外；V2 放行合法观察者共鸣，仅拦截/提示机械说教命令句并区分老号/新号）
+  const OBSERVER_SECOND_PERSON_REGEX = /(你是不是也?经常|你有没有发现|你是不是也|你越是.*越)/;
+  const MECHANICAL_PREACHY_REGEX = /(你记住|劝你|你不必|你应该|你得明白|你别再|大家记住|你必须学会)/;
   bodyLines.forEach((line, idx) => {
     const isDialogueQuote = /[“"'].*你.*[”"']/.test(line);
-    if (!isDialogueQuote && SD.PREACHY_PATTERN && SD.PREACHY_PATTERN.test(line)) {
+    if (isDialogueQuote) return;
+    if (ruleVersion === 'v2') {
+      if (MECHANICAL_PREACHY_REGEX.test(line)) {
+        const trackNote = accountTrack === 'new' ? '（新号轨请保持客观共鸣，避免长辈/说教口吻）' : '';
+        advisories.push(`[说教语气提示] 第 ${idx + 1} 行疑似出现机械说教命令句: "${line}"，建议换为第一人称叙事或观察者共鸣${trackNote}`);
+      } else if (SD.PREACHY_PATTERN && SD.PREACHY_PATTERN.test(line) && !OBSERVER_SECOND_PERSON_REGEX.test(line)) {
+        advisories.push(`[说教语气提示] 第 ${idx + 1} 行疑似出现第二人称说教句式: "${line}"，建议换为第一人称叙事`);
+      }
+    } else if (SD.PREACHY_PATTERN && SD.PREACHY_PATTERN.test(line)) {
       advisories.push(`[说教语气提示] 第 ${idx + 1} 行疑似出现第二人称说教句式: "${line}"，建议换为第一人称叙事`);
     }
   });
@@ -965,9 +1030,14 @@ function checkBody({ bodyLines = [], coverLines = [], title = '', ssotResult = n
 /**
  * 3. 标签与画像硬门禁（品牌词、品类词、结果名 SSOT 核真）
  */
-function checkTags(tags = [], profile = null, meta = '', ssotResult = null) {
+function checkTags(tags = [], profile = null, meta = '', ssotResult = null, options = {}) {
+  const { ruleVersion = 'v1' } = options || {};
   const issues = [];
-  if (tags && tags.length > 0 && tags.length !== 5) {
+  if (ruleVersion === 'v2') {
+    if (tags && tags.length > 0 && (tags.length < 5 || tags.length > 7)) {
+      issues.push(`[标签数量违规] V2 标签数必须为 5~7 个 (现 ${tags.length} 个)`);
+    }
+  } else if (tags && tags.length > 0 && tags.length !== 5) {
     issues.push(`[标签数量违规] 标签数必须严格等于 5 个 (现 ${tags.length} 个)`);
   }
   if (profile) {
@@ -987,8 +1057,9 @@ function checkTags(tags = [], profile = null, meta = '', ssotResult = null) {
     }
   }
 
-  // 结果名核真校验（硬门禁，兼容西游多别名与真机截屏/答题预览双结果主词）
-  if (profile && profile.accents && profile.accents.length > 0) {
+  // 结果名核真校验（硬门禁，兼容西游多别名与真机截屏/答题预览双结果主词；V2 挂载=小工具且未指定结果=时放行位3场景词）
+  const isV2MiniToolSceneTag = ruleVersion === 'v2' && /(?:^|[｜|])挂载=小工具(?:[｜|`\r\n]|$)/.test(meta || '') && !/结果=([^｜|]+)/.test(meta || '');
+  if (!isV2MiniToolSceneTag && profile && profile.accents && profile.accents.length > 0) {
     let rName = '';
     if (meta) {
       const mResult = meta.match(/结果=([^｜|]+)/);
@@ -1159,7 +1230,7 @@ function checkRadarAndSSOT({ card, ssotResult, pinnedComment = '', resultName = 
 /**
  * 复合卡片单卡检查
  */
-function checkCard({ bodyLines = [], coverLines = [], title = '', tags = [], meta = '', profile = null, ssotResult = null, pinnedComment = '', resultName = '', allResultsCount = 0, track = '', play = '' }) {
+function checkCard({ bodyLines = [], coverLines = [], title = '', tags = [], meta = '', profile = null, ssotResult = null, pinnedComment = '', resultName = '', allResultsCount = 0, track = '', play = '', ruleVersion = 'v1', accountTrack = 'unknown' }) {
   let effectiveResultName = resultName;
   if (!effectiveResultName && meta) {
     const m = meta.match(/结果=([^｜|]+)/);
@@ -1174,8 +1245,8 @@ function checkCard({ bodyLines = [], coverLines = [], title = '', tags = [], met
   const effPlay = play || parsedTP.play;
 
   const ct = checkCoverAndTitle({ coverLines, title, meta });
-  const b = checkBody({ bodyLines, coverLines, title, ssotResult, track: effTrack, play: effPlay });
-  const t = checkTags(tags, profile, meta, ssotResult);
+  const b = checkBody({ bodyLines, coverLines, title, ssotResult, track: effTrack, play: effPlay, ruleVersion, accountTrack });
+  const t = checkTags(tags, profile, meta, ssotResult, { ruleVersion, track: effTrack, play: effPlay });
   const ssot = checkRadarAndSSOT({ card: { coverLines, title, bodyLines }, ssotResult, pinnedComment, resultName: effectiveResultName, allResultsCount });
 
   // 置顶首评专项硬门禁（FULL_VERSION_BAN、伪百分位、硬悟道尾巴、打法3单号售卖）
@@ -1200,6 +1271,15 @@ function checkCard({ bodyLines = [], coverLines = [], title = '', tags = [], met
       const soloComment = pinnedComment.match(SOLO_SELLING_REGEX);
       if (soloComment) {
         commentIssues.push(`[置顶首评单号售卖穿帮] 打法3置顶首评出现个人售卖口吻 "${soloComment[0]}": "${pinnedComment}"`);
+      }
+    }
+    // V2 拉流轨首评互动梯子检查（过短或无互动指向给 WARN，不阻断）
+    const isPullComment = effTrack === '拉流' || effPlay === '微切片' || effPlay === '真机截屏';
+    if (ruleVersion === 'v2' && isPullComment) {
+      const trimmedComment = pinnedComment.trim();
+      const hasInteractiveLadder = /(还是|选|哪个|站|举手|有吗|是不是|一样|同款|蹲|谁|救命|笑死|离谱|到底|算了|反手|我先|[？?])/.test(trimmedComment);
+      if (trimmedComment.length < 6 || !hasInteractiveLadder) {
+        b.advisories.push(`[WARN 拉流首评互动不足] 拉流轨置顶首评建议包含站队接梗、反向补刀或选项投票互动梯子，避免空洞水评: "${trimmedComment}"`);
       }
     }
   }
@@ -1301,7 +1381,8 @@ function classifyEndingType(lastLine, ssotResult = null) {
  * 硬检查 1: 原声对话与开篇事件不跨篇复用
  * 硬检查 2: 连续 3 篇句式骨架结构模式不完全相同
  */
-function checkBatchCircuitBreakers(cardList = []) {
+function checkBatchCircuitBreakers(cardList = [], options = {}) {
+  const { ruleVersion = 'v1' } = options || {};
   const hardIssues = [];
   const styleAdvisories = [];
   const total = cardList ? cardList.length : 0;
@@ -1639,6 +1720,17 @@ function checkBatchCircuitBreakers(cardList = []) {
   const maxLastLineQuestion = semiRes.question.maxAllowed;
   const questionPass = semiRes.question.pass;
 
+  // ⑦ V2 标题直白占比门禁（仅 v2 且批次 >= 4 篇生效，要求 >= 50%）
+  const directTitleCount = cardList.filter(c => isDirectTitle(c.title)).length;
+  const minDirectRequired = Math.ceil(total * 0.5);
+  let directTitlePass = true;
+  if (ruleVersion === 'v2' && total >= 4) {
+    if (directTitleCount < minDirectRequired) {
+      directTitlePass = false;
+      hardIssues.push(`[V2 标题直白占比不足] 全批 ${total} 篇中直白型标题仅 ${directTitleCount} 篇 (${Math.round((directTitleCount / total) * 100)}%)，V2 要求 >= 50%（至少 ${minDirectRequired} 篇）！`);
+    }
+  }
+
   // ── 降级参考指标统计（仅看板展示，不阻塞） ──
   const hezheCards = cardList.filter(c => c.bodyLines && c.bodyLines.some(l => l.includes('合着')));
   const cechuHeadCards = cardList.filter(c => c.bodyLines && c.bodyLines.length > 0 && /^测出/.test(c.bodyLines[0].trim()));
@@ -1670,6 +1762,7 @@ function checkBatchCircuitBreakers(cardList = []) {
     pass: hardIssues.length === 0,
     stats: {
       totalCards: total,
+      directTitleCount,
       titleFormulaCount,
       titleStructures: titleStructureMap,
       distinctTitleStructures,
@@ -1708,6 +1801,7 @@ function checkBatchCircuitBreakers(cardList = []) {
         endingType: { distinct: distinctEndingTypes, minRequired: minEndingTypes, maxSingleAllowed: maxSingleEndingAllowed, pass: endingTypePass },
         question: { lastLineCount: lastLineQuestionCount, totalCount: totalQuestionCount, maxAllowed: maxLastLineQuestion, pass: questionPass },
         cover626: { count626, threeLineCount, pass: cover626Pass },
+        directTitle: { count: directTitleCount, total, minRequired: minDirectRequired, ratio: total > 0 ? directTitleCount / total : 0, pass: directTitlePass, enabled: ruleVersion === 'v2' && total >= 4 },
       },
     },
   };
@@ -1722,8 +1816,16 @@ function runCli() {
   const AUTO_FIX = has('--fix');
   const IMAGE_WORDS_MODE = has('--image-words');
 
+  // 优先校验 --rules 参数合法性（非法值立即 exit 1）
+  try {
+    resolveRuleVersion(argv, '');
+  } catch (err) {
+    console.error(`❌ ${err.message}`);
+    process.exit(1);
+  }
+
   if (!FILE) {
-    console.error('用法: node "…/refine-notes.js" --file <文件路径> [--fix] [--image-words]');
+    console.error('用法: node "…/refine-notes.js" --file <文件路径> [--rules v1|v2] [--fix] [--image-words]');
     process.exit(1);
   }
 
@@ -1734,11 +1836,13 @@ function runCli() {
   }
 
   let content = fs.readFileSync(filePath, 'utf8');
+  const { ruleVersion, source: ruleSource } = resolveRuleVersion(argv, content);
+  const { accountName, accountTrack } = resolveAccountTrack(argv, content);
 
   // 图片版轻量词表扫描开关：仅查伤口词黑名单、医疗/封杀词、FULL_VERSION_BAN、伪百分位与硬悟道尾巴，不走文字版字数与行数门禁
   if (IMAGE_WORDS_MODE) {
     const rootDir = SD.findRoot(filePath);
-    console.log(`\n🔍 图文轻量词表检查: ${path.basename(filePath)}`);
+    console.log(`\n🔍 图文轻量词表检查: ${path.basename(filePath)} [规则版本: ${ruleVersion}] (来源: ${ruleSource})`);
     const imgResult = checkImageWords(content, rootDir);
     // 补充检查全批问句收尾占比 (<= 1/4) 与答题预览/真机截屏单结果剧透预警
     const cardBlocks = content.split(/\n(?=##\s+)/).filter((b) => /cardId=/.test(b));
@@ -1788,7 +1892,7 @@ function runCli() {
     process.exit(0);
   }
 
-  console.log(`\n🔍 开始全面合规与真实性审查: ${path.basename(filePath)} (模式: ${AUTO_FIX ? '自愈修复+核验' : '仅核验'})`);
+  console.log(`\n🔍 开始全面合规与真实性审查: ${path.basename(filePath)} [规则版本: ${ruleVersion}] (来源: ${ruleSource}${accountName ? `, 账号: ${accountName}[${accountTrack}]` : ''}, 模式: ${AUTO_FIX ? '自愈修复+核验' : '仅核验'})`);
 
   // 1. 红线词排查（产品词、医疗临床词、商业套路封杀词、完整版导流词、发布代码）
   const REDLINE = [
@@ -2101,13 +2205,47 @@ function runCli() {
       allResultsCount: allResults.length,
       track,
       play,
+      ruleVersion,
+      accountTrack,
     });
 
     // 计算正文去标点实算字数
     const actualChars = countBodyCharsNoPunctuation(bodyLines);
 
-    // 新双轨打法篇幅硬上限（废除旧 PATTERN_RANGES 阻断与强制自检行）
-    if (play === '微切片' && actualChars > 60) {
+    // 新双轨打法篇幅硬上限（V1 保持不变；V2 P0b 按打法分层）
+    if (ruleVersion === 'v2') {
+      if (play === '微切片' && actualChars > 60) {
+        hardFormatIssues.push({
+          card: cardCount,
+          text: `[双轨篇幅越界] V2 打法=微切片 正文去标点实算 ${actualChars} 字，超过上限 60 字！`
+        });
+      } else if (play === '晒单直给' && actualChars > 100) {
+        hardFormatIssues.push({
+          card: cardCount,
+          text: `[双轨篇幅越界] V2 打法=晒单直给 正文去标点实算 ${actualChars} 字，超过上限 100 字（3A建议20~70字，3C允许60~100字）！`
+        });
+      } else if (play === '晒单直给' && actualChars > 70) {
+        allAdvisories.push({
+          card: cardCount,
+          text: `[WARN 篇幅提示] V2 打法=晒单直给 正文去标点实算 ${actualChars} 字，若为 3A 晒单建议压到 70 字内，3C 痛点直出合法（60~100字）`
+        });
+      } else if (['答题预览', '轻观点卡'].includes(play) && actualChars > 120) {
+        hardFormatIssues.push({
+          card: cardCount,
+          text: `[双轨篇幅越界] V2 打法=${play} 正文去标点实算 ${actualChars} 字，超过上限 120 字（V2 规范 60~120 字）！`
+        });
+      } else if (['答题预览', '轻观点卡'].includes(play) && actualChars < 60) {
+        allAdvisories.push({
+          card: cardCount,
+          text: `[WARN 信息量不足] V2 打法=${play} 正文去标点实算 ${actualChars} 字，低于 60 字（建议 60~120 字）`
+        });
+      } else if (['真机截屏', 'Larus海报'].includes(play) && actualChars > 60) {
+        allAdvisories.push({
+          card: cardCount,
+          text: `[WARN 篇幅提示] V2 打法=${play} 正文去标点实算 ${actualChars} 字，建议控制在 15~60 字内`
+        });
+      }
+    } else if (play === '微切片' && actualChars > 60) {
       hardFormatIssues.push({
         card: cardCount,
         text: `[双轨篇幅越界] 打法=微切片 正文去标点实算 ${actualChars} 字，超过上限 60 字！`
@@ -2273,11 +2411,11 @@ function runCli() {
     console.log(`❌ 3. 版式、标签与双轨合规模板硬门禁违规 (${formatOnlyIssues.length} 处):`);
     formatOnlyIssues.forEach(i => console.log(`   · [卡 ${i.card}] ${i.text}`));
   } else {
-    console.log(`✅ 3. 版式、标签与双轨合规模板硬门禁：全部达标（封面 2~3 行 ≤16 字、标题 ≤20 字、标签恰好 5 个、无伪百分位/完整版导流/硬悟道）`);
+    console.log(`✅ 3. 版式、标签与双轨合规模板硬门禁：全部达标（封面 2~3 行 ≤16 字、标题 ≤20 字、${ruleVersion === 'v2' ? '标签 5~7 个' : '标签恰好 5 个'}、无伪百分位/完整版导流/硬悟道）`);
   }
 
   // 批次去同构体检
-  const batchResult = checkBatchCircuitBreakers(validCards);
+  const batchResult = checkBatchCircuitBreakers(validCards, { ruleVersion });
   if (batchResult.hardIssues.length > 0) {
     console.log(`❌ 4. 批次去同构硬门禁违规 (${batchResult.hardIssues.length} 处):`);
     batchResult.hardIssues.forEach(iss => console.log(`   · ${iss}`));
@@ -2291,7 +2429,7 @@ function runCli() {
     console.log(`❌ 5. 双轨篇幅实算硬门禁违规 (${countIssues.length} 处):`);
     countIssues.forEach(i => console.log(`   · [卡 ${i.card}] ${i.text}`));
   } else {
-    console.log(`✅ 5. 双轨篇幅实算门禁：全部通过（微切片 ≤60 字 / 晒单直给 ≤80 字，去标点严格实算）`);
+    console.log(`✅ 5. 双轨篇幅实算门禁：全部通过（${ruleVersion === 'v2' ? '微切片 ≤60 / 3A 20~70 / 3C 60~100 / 答题预览&轻观点卡 60~120' : '微切片 ≤60 字 / 晒单直给 ≤80 字'}，去标点严格实算）`);
   }
 
   // 做作假文艺拦截硬门禁
@@ -2332,6 +2470,12 @@ function runCli() {
   console.log(` 反问句篇数 (双栏)      | 末行反问: ${s.lastLineQuestionCount} 篇 ｜ 全篇问号: ${s.totalQuestionCount} 篇`.padEnd(34) + `| 末行≤${gates.question?.maxAllowed ?? 6} 篇，0 爹味逼问`.padEnd(25) + `| ${gates.question?.pass ? '✅ PASS' : '❌ FAIL'}`);
   console.log(` 封面6-2-6夹心病       | ${s.coverStats?.count626 || 0}/${s.coverStats?.threeLineCount || 0} 篇 (${Math.round((s.coverStats?.ratio626 || 0) * 100)}%)`.padEnd(34) + `| 3行封面中 ≤ 40%`.padEnd(25) + `| ${gates.cover626?.pass !== false ? '✅ PASS' : '❌ FAIL'}`);
   console.log(` 两行大字封面篇数       | ${s.coverStats?.twoLineBigCount || 0} 篇 (${Math.round(((s.coverStats?.twoLineBigCount || 0) / totalC) * 100)}%)`.padEnd(34) + `| 倡导 30%~50% 两行大字`.padEnd(25) + `| ✅ PASS`);
+  if (ruleVersion === 'v2') {
+    const dtGate = gates.directTitle || {};
+    const dtRatio = Math.round(((s.directTitleCount || 0) / totalC) * 100);
+    const dtThreshold = totalC >= 4 ? `>= 50% (至少${dtGate.minRequired || Math.ceil(totalC * 0.5)}篇)` : '批次>=4篇生效';
+    console.log(` V2 直白型标题占比      | ${s.directTitleCount || 0}/${totalC} 篇 (${dtRatio}%)`.padEnd(34) + `| ${dtThreshold}`.padEnd(25) + `| ${dtGate.pass !== false ? '✅ PASS' : '❌ FAIL'}`);
+  }
   console.log(`------------------------------------------------------------------------------------------------------`);
 
   // 风格灵感看板（非阻塞建议）
@@ -2399,6 +2543,9 @@ module.exports = {
   HARD_EPIPHANY_TAIL_REGEX,
   SOFT_EPIPHANY_WARN_REGEX,
   parseTrackAndPlay,
+  resolveRuleVersion,
+  resolveAccountTrack,
+  isDirectTitle,
   detectTripleSelfPity,
   checkImageWords,
   runCli,

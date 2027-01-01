@@ -15,7 +15,7 @@
  *   node draft-one-card.js --id r2_m2 --out .scratch/draft-pipeline/last-card-steps.json
  *
  * 卡片 JSON 字段：
- *   { id, coverLines[], title, body, tags[], imageSlice, goodsKeyword, imageServer?, platformScheduleAt? }
+ *   { id, coverType?: "text"|"image", coverLines?, title, body, tags[], imageSlice, goodsKeyword?, imageServer?, platformScheduleAt? }
  *
  * platformScheduleAt（ISO）：追加「打开定时开关 + 写时间」步；
  * v1 Safe Stop = 填完即停，**绝不**自动点红色「发布」或「定时发布确认」。
@@ -73,13 +73,36 @@ function bodyParagraphs(body) {
     .filter(Boolean);
 }
 
+function normalizeCoverType(raw) {
+  if (raw === undefined || raw === null || raw === '') return 'text';
+  if (raw === 'text' || raw === 'image') return raw;
+  throw new Error(`card.coverType 非法: ${raw}（仅支持 "text" 或 "image"）`);
+}
+
+const GOODS_SENTINELS = new Set(['无', '无(拉流不挂车)', '不挂车']);
+
+/**
+ * 入口防御归一化：将哨兵值（无 / 无(拉流不挂车) / 不挂车，含全半角空格）统一转为 ""
+ */
+function normalizeGoodsKeyword(raw) {
+  const trimmed = String(raw ?? '').replace(/^[\s\u3000]+|[\s\u3000]+$/g, '');
+  if (!trimmed) return '';
+  const compact = trimmed
+    .replace(/[\s\u3000]+/g, '')
+    .replace(/（/g, '(')
+    .replace(/）/g, ')');
+  if (GOODS_SENTINELS.has(compact)) return '';
+  return trimmed;
+}
+
 /**
  * 生成浏览器内可执行的步骤串。
  * 每步：{ id, title, accept, expression }
  * expression 为 async IIFE 字符串，return { ok, ... }。
  */
 function buildSteps(card) {
-  const coverLines = card.coverLines || [];
+  const coverType = normalizeCoverType(card.coverType);
+  const coverLines = Array.isArray(card.coverLines) ? card.coverLines : [];
   const title = card.title || '';
   const paras = bodyParagraphs(card.body);
   const rawTags = Array.isArray(card.tags) ? card.tags : [];
@@ -92,7 +115,7 @@ function buildSteps(card) {
     ),
   ];
   const slice = card.imageSlice || '';
-  const goods = card.goodsKeyword || '';
+  const goods = normalizeGoodsKeyword(card.goodsKeyword);
   const imgBase = (card.imageServer || DEFAULT_IMAGE_SERVER).replace(/\/$/, '');
   const platformScheduleAt = card.platformScheduleAt || '';
 
@@ -115,7 +138,7 @@ function buildSteps(card) {
     ? formatPlatformLocal(platformScheduleAt)
     : '';
 
-  const steps = [
+  const textCoverSteps = [
     {
       id: 'cover_open_inject',
       title: '打开文字配图并按行注入封面（保断行）',
@@ -356,24 +379,29 @@ function buildSteps(card) {
   return { ok: false, ...last, err: 'title timeout after 下一步' };
 })()`
     },
+  ];
+
+  const steps = [
+    ...(coverType === 'text' ? textCoverSteps : []),
     {
       id: 'slice_upload',
-      title: '上传 1/3 测评切片',
-      accept: '图片编辑显示 2/18',
+      title: coverType === 'image' ? '直传图片封面与图集切片' : '上传 1/3 测评切片',
+      accept: coverType === 'image' ? '图片编辑显示 >= 1/18' : '图片编辑显示 2/18',
       expression: `(async () => {
   // 原生执行器已接管 CDP DOM.setFileInputFiles 本地物理路径直传；
   // 此处等待切片图片就绪，彻底移除 8768 本地网络 fetch 与 DataTransfer
   const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const targetCount = ${coverType === 'image' ? 1 : 2};
   let count = 0;
   for (let i = 0; i < 20; i++) {
     await sleep(500);
     const m = document.body.innerText.match(/图片编辑\\s*(\\d+)\\/18/);
     if (m) {
       count = Number(m[1]);
-      if (count >= 2) break;
+      if (count >= targetCount) break;
     }
   }
-  return { ok: count >= 1, count, method: 'cdp_file_injection' };
+  return { ok: count >= 1, count, method: 'cdp_file_injection', coverType: ${JSON.stringify(coverType)} };
 })()`
     },
     {
@@ -674,7 +702,11 @@ function buildSteps(card) {
   return { ok, blue: blue.length, expected: tags.length, converted, plain, warnings, metaUsed, skippedExisting: [...existingNames] };
 })()`
     },
-    {
+  ];
+
+  // 仅当 goodsKeyword 非空时执行原创声明 + 店内商品搜品勾选；拉流轨不挂车时跳过
+  if (goods) {
+    steps.push({
       id: 'original_and_goods',
       title: '原创声明 + 搜索勾选商品（必须已选择1项）',
       accept: '曾出现已选择 1；主表单有商品卡',
@@ -740,8 +772,8 @@ function buildSteps(card) {
   const hasCard = document.body.innerText.includes(goodsKeyword) || document.body.innerText.includes('已添加');
   return { ok: true, selected, hasCard };
 })()`
-    },
-  ];
+    });
+  }
 
   // 平台定时：仅填开关+时间；禁止点最终提交（与「发布」同钮时 v1 仍不点）
   if (platformScheduleAt && platformTimeLocal) {
@@ -943,26 +975,31 @@ function main() {
   }
 
   const card = loadCard(args);
-  if (!card.coverLines?.length) throw new Error('card.coverLines 必填');
+  const coverType = normalizeCoverType(card.coverType);
+  if (coverType === 'text' && !card.coverLines?.length) {
+    throw new Error('coverType="text" 时 card.coverLines 必填');
+  }
   if (!card.title) throw new Error('card.title 必填');
   if (!card.imageSlice) throw new Error('card.imageSlice 必填');
-  if (!card.goodsKeyword) throw new Error('card.goodsKeyword 必填');
 
+  const goodsKeyword = normalizeGoodsKeyword(card.goodsKeyword);
   const steps = buildSteps(card);
+  const invariants = [
+    coverType === 'text' ? '封面模板固定第一张「基础」' : '封面走图片直传（coverType=image，跳过文字配图）',
+    '话题：正文后先换行，再逐个输入并点蓝标',
+    goodsKeyword ? '商品：必须出现「已选择 1」才保存' : '商品：无 goodsKeyword（拉流不挂车），已跳过搜品步骤'
+  ];
   const payload = {
     generatedAt: new Date().toISOString(),
-    invariants: [
-      '封面模板固定第一张「基础」',
-      '话题：正文后先换行，再逐个输入并点蓝标',
-      '商品：必须出现「已选择 1」才保存'
-    ],
+    invariants,
     card: {
       id: card.id || null,
+      coverType,
       title: card.title,
-      coverLines: card.coverLines,
+      coverLines: card.coverLines || [],
       tags: card.tags || [],
       imageSlice: card.imageSlice,
-      goodsKeyword: card.goodsKeyword
+      goodsKeyword
     },
     steps
   };
@@ -988,4 +1025,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { buildSteps, loadCard, bodyParagraphs, stripTrailingTopics };
+module.exports = { buildSteps, loadCard, bodyParagraphs, stripTrailingTopics, normalizeGoodsKeyword, normalizeCoverType };

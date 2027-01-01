@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>代表型多格图鉴模板（防泄底） - illustrated-grid</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 1080px;
+      background: #f6f3ee;
+      font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .sheet {
+      width: 1080px;
+      height: 1440px;
+      padding: 52px 54px 48px;
+      background: linear-gradient(180deg, #faf7f2 0%, #f1ece3 100%);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      color: #1f1d1a;
+      margin-bottom: 24px;
+    }
+    .header {
+      margin-bottom: 28px;
+      flex-shrink: 0;
+    }
+    .kicker {
+      display: inline-block;
+      font-size: 24px;
+      font-weight: 700;
+      color: #9a3412;
+      background: #ffedd5;
+      padding: 8px 18px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+      letter-spacing: 1px;
+    }
+    .title {
+      font-size: 48px;
+      font-weight: 800;
+      line-height: 1.25;
+      color: #18181b;
+      margin-bottom: 10px;
+    }
+    .subtitle {
+      font-size: 28px;
+      color: #57534e;
+    }
+    /* 8格(2x4) 与 9格(3x3) 双网格切换 */
+    .grid {
+      flex: 1;
+      display: grid;
+      gap: 20px;
+      min-height: 0;
+    }
+    .grid-8 {
+      grid-template-columns: repeat(2, 1fr);
+      grid-template-rows: repeat(4, 1fr);
+    }
+    .grid-9 {
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+    }
+    .cell {
+      background: #ffffff;
+      border: 2px solid #e7e0d6;
+      border-radius: 24px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 6px 18px rgba(40, 30, 20, 0.05);
+    }
+    .grid-8 .cell {
+      flex-direction: row;
+      gap: 18px;
+      padding: 18px 24px;
+    }
+    .thumb-wrap {
+      width: 142px;
+      height: 142px;
+      border-radius: 18px;
+      background: #f8f5f0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      overflow: hidden;
+      position: relative;
+    }
+    .grid-9 .thumb-wrap {
+      width: 176px;
+      height: 176px;
+    }
+    .thumb-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .cell-info {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+    }
+    .grid-9 .cell-info {
+      align-items: center;
+      text-align: center;
+      width: 100%;
+    }
+    .cell-name {
+      font-size: 32px;
+      font-weight: 800;
+      color: #18181b;
+      line-height: 1.25;
+    }
+    .grid-9 .cell-name {
+      font-size: 28px;
+    }
+    .cell-tag {
+      font-size: 24px;
+      line-height: 1.38;
+      color: #57534e;
+    }
+    .grid-9 .cell-tag {
+      font-size: 22px;
+    }
+    /* 防泄底硬机制：半遮罩 / 剪影 / 锁头角标 */
+    .cell.locked {
+      background: #f3efe9;
+      border-style: dashed;
+      border-color: #d6cfc4;
+    }
+    .cell.locked .thumb-wrap img {
+      filter: brightness(0) contrast(1.2) opacity(0.18) blur(2px);
+      transform: scale(1.04);
+    }
+    .lock-mask {
+      position: absolute;
+      inset: 0;
+      background: rgba(247, 244, 238, 0.72);
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      z-index: 2;
+    }
+    .lock-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #292524;
+      color: #fafaf9;
+      font-size: 22px;
+      font-weight: 700;
+      padding: 8px 18px;
+      border-radius: 999px;
+      letter-spacing: 1px;
+    }
+    .lock-hint {
+      font-size: 22px;
+      color: #78716c;
+      font-weight: 600;
+    }
+    .footer-bar {
+      margin-top: 24px;
+      padding-top: 18px;
+      border-top: 2px solid #e5ddd1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 25px;
+      color: #78716c;
+      flex-shrink: 0;
+    }
+    .footer-bar strong {
+      color: #9a3412;
+    }
+  </style>
+</head>
+<body>
+  <!-- 模式 A：8 格露 4 格（2x4） -->
+  <section class="sheet">
+    <header class="header">
+      <div class="kicker">性格城市原型图鉴 · 8格公开4席</div>
+      <h1 class="title">你在人群里，其实活成哪座城？</h1>
+      <p class="subtitle">先看 4 个高频性格城市锚点，其余 4 座待测解锁不剧透</p>
+    </header>
+
+    <div class="grid grid-8">
+      <div class="cell">
+        <div class="thumb-wrap">
+          <img src="/__ws__/design/test-platform/public/images/cities/chengdu.png" alt="成都" />
+        </div>
+        <div class="cell-info">
+          <div class="cell-name">成都 · 松弛烟火派</div>
+          <div class="cell-tag">嘴上佛系随缘，心里其实门清</div>
+        </div>
+      </div>
+
+      <div class="cell">
+        <div class="thumb-wrap">
+          <img src="/__ws__/design/test-platform/public/images/cities/shanghai.png" alt="上海" />
+        </div>
+        <div class="cell-info">
+          <div class="cell-name">上海 · 边界清醒派</div>
+          <div class="cell-tag">客气里有分寸，很少让人越界</div>
+        </div>
+      </div>
+
+      <div class="cell locked">
+        <div class="thumb-wrap">
+          <img src="/__ws__/design/test-platform/public/images/cities/beijing.png" alt="未公开" />
+        </div>
+        <div class="cell-info">
+          <div class="cell-name">未公开原型</div>
+          <div class="cell-tag">待解锁</div>
+        </div>
+        <div class="lock-mask">
+          <div class="lock-badge">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <rect x="3" y="11" width="18" height="11" rx="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+            <span>剪影保密席</span>
+          </div>
+          <div class="lock-hint">强气场主导型</div>
+        </div>
+      </div>
+
+      <div class="cell">
+        <div class="thumb-wrap">
+          <img src="/__ws__/design/test-platform/public/images/cities/hangzhou.png" alt="杭州" />
+        </div>
+        <div class="cell-info">
+          <div class="cell-name">杭州 · 细节感知派</div>
+          <div class="cell-tag">表面安静体面，内心戏很密</div>
+        </div>
+      </div>
+
+      <div class="cell locked">
+        <div class="thumb-wrap">
+          <img src="/__ws__/design/test-platform/public/images/cities/guangzhou.png" alt="未公开" />
+        </div>
+        <div class="cell-info">
+          <div class="cell-name">未公开原型</div>
+          <div class="cell-tag">待解锁</div>
+        </div>
+        <div class="lock-mask">
+          <div class="lock-badge">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <rect x="3" y="11" width="18" height="11" rx="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+            <span>剪影保密席</span>
+          </div>
+          <div class="lock-hint">务实兜底型</div>
+        </div>
+      </div>
+
+      <div class="cell locked">
+        <div class="thumb-wrap">
+          <img src="/__ws__/design/test-platform/public/images/cities/chongqing.png" alt="未公开" />
+        </div>
+        <div class="cell-info">
+          <div class="cell-name">未公开原型</div>
+          <div class="cell-tag">待解锁</div>
+        </div>
+        <div class="lock-mask">
+          <div class="lock-badge">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <rect x="3" y="11" width="18" height="11" rx="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+            <span>剪影保密席</span>
+          </div>
+          <div class="lock-hint">热忱直球型</div>
+        </div>
+      </div>
+
+      <div class="cell">
+        <div class="thumb-wrap">
+          <img src="/__ws__/design/test-platform/public/images/cities/dali.png" alt="大理" />
+        </div>
+        <div class="cell-info">
+          <div class="cell-name">大理 · 精神出走派</div>
+          <div class="cell-tag">人还在工位，魂早飘去晒太阳</div>
+        </div>
+      </div>
+
+      <div class="cell locked">
+        <div class="thumb-wrap">
+          <img src="/__ws__/design/test-platform/public/images/cities/xiamen.png" alt="未公开" />
+        </div>
+        <div class="cell-info">
+          <div class="cell-name">未公开原型</div>
+          <div class="cell-tag">待解锁</div>
+        </div>
+        <div class="lock-mask">
+          <div class="lock-badge">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <rect x="3" y="11" width="18" height="11" rx="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+            <span>剪影保密席</span>
+          </div>
+          <div class="lock-hint">海风慢热型</div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="footer-bar">
+      <span>共 16 座性格城市原型 · 仅展示部分代表席</span>
+      <strong>不剧透全套结果</strong>
+    </footer>
+  </section>
+
+  <!-- 模式 B：9 格露 5 格（3x3） -->
+  <section class="sheet">
+    <header class="header">
+      <div class="kicker">性格城市原型图鉴 · 9格公开5席</div>
+      <h1 class="title">表面合群，其实你骨子里像哪座城？</h1>
+      <p class="subtitle">公开 5 座代表城锚点，其余 4 座保持剪影防泄底</p>
+    </header>
+
+    <div class="grid grid-9">
+      <div class="cell">
+        <div class="thumb-wrap">
+          <img src="/__ws__/design/test-platform/public/images/cities/shenzhen.png" alt="深圳" />
+        </div>
+        <div class="cell-info">
+          <div class="cell-name">深圳 · 效率破局</div>
+          <div class="cell-tag">先解决问题再谈情绪</div>
+        </div>
+      </div>
+
+      <div class="cell locked">
+        <div class="thumb-wrap">
+          <img src="/__ws__/design/test-platform/public/images/cities/suzhou.png" alt="未公开" />
+        </div>
+        <div class="cell-info">
+          <div class="cell-name">未公开</div>
+        </div>
+        <div class="lock-mask">
+          <div class="lock-badge">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <rect x="3" y="11" width="18" height="11" rx="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+            <span>待解锁</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="cell">
+        <div class="thumb-wrap">
+          <img src="/__ws__/design/test-platform/public/images/cities/changsha.png" alt="长沙" />
+        </div>
+        <div class="cell-info">
+          <div class="cell-name">长沙 · 热烈上头</div>
+          <div class="cell-tag">情绪来得快散得也快</div>
+        </div>
+      </div>
+
+      <div class="cell locked">
+        <div class="thumb-wrap">
+          <img src="/__ws__/design/test-platform/public/images/cities/wuhan.png" alt="未公开" />
+        </div>
+        <div class="cell-info">
+          <div class="cell-name">未公开</div>
+        </div>
+        <div class="lock-mask">
+          <div class="lock-badge">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <rect x="3" y="11" width="18" height="11" rx="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+            <span>待解锁</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="cell">
+        <div class="thumb-wrap">
+          <img src="/__ws__/design/test-platform/public/images/cities/qingdao.png" alt="青岛" />
+        </div>
+        <div class="cell-info">
+          <div class="cell-name">青岛 · 爽朗直给</div>
+          <div class="cell-tag">不爱绕弯子有话直说</div>
+        </div>
+      </div>
+
+      <div class="cell locked">
+        <div class="thumb-wrap">
+          <img src="/__ws__/design/test-platform/public/images/cities/xian.png" alt="未公开" />
+        </div>
+        <div class="cell-info">
+          <div class="cell-name">未公开</div>
+        </div>
+        <div class="lock-mask">
+          <div class="lock-badge">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <rect x="3" y="11" width="18" height="11" rx="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+            <span>待解锁</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="cell">
+        <div class="thumb-wrap">
+          <img src="/__ws__/design/test-platform/public/images/cities/sanya.png" alt="三亚" />
+        </div>
+        <div class="cell-info">
+          <div class="cell-name">三亚 · 及时止损</div>
+          <div class="cell-tag">拒绝内耗先顾自己开心</div>
+        </div>
+      </div>
+
+      <div class="cell locked">
+        <div class="thumb-wrap">
+          <img src="/__ws__/design/test-platform/public/images/cities/aletai.png" alt="未公开" />
+        </div>
+        <div class="cell-info">
+          <div class="cell-name">未公开</div>
+        </div>
+        <div class="lock-mask">
+          <div class="lock-badge">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <rect x="3" y="11" width="18" height="11" rx="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+            <span>待解锁</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="cell">
+        <div class="thumb-wrap">
+          <img src="/__ws__/design/test-platform/public/images/cities/chengdu.png" alt="成都" />
+        </div>
+        <div class="cell-info">
+          <div class="cell-name">成都 · 慢热松弛</div>
+          <div class="cell-tag">看着随性其实很挑同频</div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="footer-bar">
+      <span>9 格图鉴仅公开 5 席 · 剪影席保留悬念</span>
+      <strong>xhs-html 图鉴模板</strong>
+    </footer>
+  </section>
+</body>
+</html>

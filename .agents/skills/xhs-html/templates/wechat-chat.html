@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>微信对话拟物模板 - wechat-chat</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 1080px;
+      background: #ededed;
+      font-family: "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .sheet {
+      width: 1080px;
+      height: 1440px;
+      background: #ededed;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+      color: #181818;
+    }
+    /* 克制顶栏 */
+    .topbar {
+      height: 128px;
+      padding: 40px 36px 0;
+      background: #ededed;
+      border-bottom: 1px solid #dcdcdc;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-size: 36px;
+      font-weight: 600;
+      color: #181818;
+    }
+    .topbar-title {
+      font-size: 38px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+    }
+    .topbar-sub {
+      font-size: 26px;
+      color: #777;
+      font-weight: 400;
+      margin-left: 8px;
+    }
+    /* 对话区 */
+    .chat-body {
+      flex: 1;
+      padding: 38px 36px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+      overflow: hidden;
+    }
+    .time-pill {
+      align-self: center;
+      font-size: 25px;
+      color: #8c8c8c;
+      padding: 6px 18px;
+      border-radius: 10px;
+    }
+    .msg-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 20px;
+      max-width: 100%;
+    }
+    .msg-row.self {
+      flex-direction: row-reverse;
+    }
+    .avatar {
+      width: 92px;
+      height: 92px;
+      border-radius: 14px;
+      flex-shrink: 0;
+      overflow: hidden;
+      background: #d8e2dc;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .msg-col {
+      display: flex;
+      flex-direction: column;
+      max-width: 760px;
+      gap: 10px;
+    }
+    .msg-row.self .msg-col {
+      align-items: flex-end;
+    }
+    .nickname {
+      font-size: 24px;
+      color: #7a7a7a;
+      padding: 0 6px;
+    }
+    .bubble {
+      position: relative;
+      padding: 26px 32px;
+      border-radius: 16px;
+      font-size: 38px;
+      line-height: 1.48;
+      color: #161616;
+      word-break: break-word;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+    }
+    .msg-row.other .bubble {
+      background: #ffffff;
+    }
+    .msg-row.other .bubble::before {
+      content: "";
+      position: absolute;
+      left: -14px;
+      top: 30px;
+      width: 0;
+      height: 0;
+      border-top: 12px solid transparent;
+      border-bottom: 12px solid transparent;
+      border-right: 16px solid #ffffff;
+    }
+    .msg-row.self .bubble {
+      background: #95ec69;
+    }
+    .msg-row.self .bubble::before {
+      content: "";
+      position: absolute;
+      right: -14px;
+      top: 30px;
+      width: 0;
+      height: 0;
+      border-top: 12px solid transparent;
+      border-bottom: 12px solid transparent;
+      border-left: 16px solid #95ec69;
+    }
+    .bubble .hl {
+      font-weight: 700;
+      color: #0b4f24;
+    }
+    .msg-row.other .bubble .hl {
+      color: #c2410c;
+    }
+    /* 系统轻提示 */
+    .sys-tip {
+      align-self: center;
+      font-size: 25px;
+      color: #7a7a7a;
+      background: rgba(0, 0, 0, 0.05);
+      padding: 10px 24px;
+      border-radius: 12px;
+      margin-top: 4px;
+    }
+    /* 克制底栏 */
+    .bottom-bar {
+      height: 118px;
+      padding: 0 28px 18px;
+      background: #f7f7f7;
+      border-top: 1px solid #dcdcdc;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      flex-shrink: 0;
+    }
+    .input-mock {
+      flex: 1;
+      height: 74px;
+      background: #ffffff;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      padding: 0 24px;
+      font-size: 30px;
+      color: #9e9e9e;
+    }
+  </style>
+</head>
+<body>
+  <section class="sheet">
+    <header class="topbar">
+      <div class="topbar-left">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#181818" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 18 9 12 15 6"></polyline>
+        </svg>
+        <span class="topbar-title">林小满</span>
+        <span class="topbar-sub">对方正在输入...</span>
+      </div>
+      <svg width="38" height="38" viewBox="0 0 24 24" fill="#181818">
+        <circle cx="5" cy="12" r="2"></circle>
+        <circle cx="12" cy="12" r="2"></circle>
+        <circle cx="19" cy="12" r="2"></circle>
+      </svg>
+    </header>
+
+    <main class="chat-body">
+      <div class="time-pill">昨天 23:42</div>
+
+      <div class="msg-row other">
+        <div class="avatar" style="background:#f3e8d2;">
+          <svg width="58" height="58" viewBox="0 0 64 64" fill="none">
+            <circle cx="32" cy="24" r="12" fill="#d97706"/>
+            <path d="M14 54c0-10 8-16 18-16s18 6 18 16" fill="#f59e0b"/>
+          </svg>
+        </div>
+        <div class="msg-col">
+          <div class="nickname">林小满</div>
+          <div class="bubble">
+            你不是说今晚早就睡了吗？怎么还把群里那句“没事我来吧”又接过去了
+          </div>
+        </div>
+      </div>
+
+      <div class="msg-row self">
+        <div class="avatar" style="background:#dbeafe;">
+          <svg width="58" height="58" viewBox="0 0 64 64" fill="none">
+            <circle cx="32" cy="24" r="12" fill="#2563eb"/>
+            <path d="M14 54c0-10 8-16 18-16s18 6 18 16" fill="#60a5fa"/>
+          </svg>
+        </div>
+        <div class="msg-col">
+          <div class="nickname">我</div>
+          <div class="bubble">
+            <span class="hl">怕冷场啊……</span>每次大家都不说话，我就自动把活揽下来了
+          </div>
+        </div>
+      </div>
+
+      <div class="msg-row other">
+        <div class="avatar" style="background:#f3e8d2;">
+          <svg width="58" height="58" viewBox="0 0 64 64" fill="none">
+            <circle cx="32" cy="24" r="12" fill="#d97706"/>
+            <path d="M14 54c0-10 8-16 18-16s18 6 18 16" fill="#f59e0b"/>
+          </svg>
+        </div>
+        <div class="msg-col">
+          <div class="nickname">林小满</div>
+          <div class="bubble">
+            嘴上说着懒得管，手里其实早就把三套备用方案都做好了吧？
+          </div>
+        </div>
+      </div>
+
+      <div class="msg-row self">
+        <div class="avatar" style="background:#dbeafe;">
+          <svg width="58" height="58" viewBox="0 0 64 64" fill="none">
+            <circle cx="32" cy="24" r="12" fill="#2563eb"/>
+            <path d="M14 54c0-10 8-16 18-16s18 6 18 16" fill="#60a5fa"/>
+          </svg>
+        </div>
+        <div class="msg-col">
+          <div class="nickname">我</div>
+          <div class="bubble">
+            别骂了……刚顺手测出来自己是<span class="hl">兜底的观音挂</span>，真的笑不出来
+          </div>
+        </div>
+      </div>
+
+      <div class="sys-tip">你撤回了一条“算了明天再说”</div>
+    </main>
+
+    <footer class="bottom-bar">
+      <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2">
+        <circle cx="12" cy="12" r="9"></circle>
+        <path d="M10 9v6M14 7v10"></path>
+      </svg>
+      <div class="input-mock">其实我也想直接装没看见……</div>
+      <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2">
+        <circle cx="12" cy="12" r="9"></circle>
+        <circle cx="9" cy="10" r="1" fill="#333"></circle>
+        <circle cx="15" cy="10" r="1" fill="#333"></circle>
+        <path d="M8 14s1.5 2 4 2 4-2 4-2"></path>
+      </svg>
+      <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2">
+        <circle cx="12" cy="12" r="9"></circle>
+        <path d="M12 8v8M8 12h8"></path>
+      </svg>
+    </footer>
+  </section>
+</body>
+</html>

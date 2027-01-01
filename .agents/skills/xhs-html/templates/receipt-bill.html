@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>账单小票拟物模板 - receipt-bill</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 1080px;
+      background: #e9e4dc;
+      font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .sheet {
+      width: 1080px;
+      height: 1440px;
+      padding: 64px 96px;
+      background: radial-gradient(circle at 20% 20%, #f1ede6, #ded7cb);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .receipt-wrap {
+      width: 100%;
+      position: relative;
+      filter: drop-shadow(0 20px 36px rgba(30, 25, 20, 0.16));
+    }
+    .zig-top, .zig-bottom {
+      height: 20px;
+      width: 100%;
+      background-size: 28px 20px;
+      background-repeat: repeat-x;
+    }
+    .zig-top {
+      background-image: linear-gradient(135deg, transparent 50%, #fcfaf5 50%),
+                        linear-gradient(225deg, transparent 50%, #fcfaf5 50%);
+      background-position: 0 0, 14px 0;
+    }
+    .zig-bottom {
+      background-image: linear-gradient(315deg, transparent 50%, #fcfaf5 50%),
+                        linear-gradient(45deg, transparent 50%, #fcfaf5 50%);
+      background-position: 0 0, 14px 0;
+    }
+    .receipt {
+      background: #fcfaf5;
+      padding: 52px 62px 48px;
+      color: #1f1e1b;
+      position: relative;
+    }
+    .brand-row {
+      text-align: center;
+      padding-bottom: 28px;
+      border-bottom: 3px dashed #bdb5a7;
+    }
+    .brand-tag {
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 24px;
+      letter-spacing: 4px;
+      color: #78716c;
+      margin-bottom: 12px;
+    }
+    .receipt-title {
+      font-size: 52px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      color: #18181b;
+    }
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 24px;
+      color: #6b665e;
+      padding: 22px 0;
+      border-bottom: 2px dashed #cbc3b5;
+    }
+    .items {
+      padding: 26px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      border-bottom: 3px dashed #bdb5a7;
+    }
+    .item-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 20px;
+    }
+    .item-name {
+      font-size: 34px;
+      font-weight: 600;
+      color: #27272a;
+      flex: 1;
+    }
+    .item-qty {
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 28px;
+      color: #78716c;
+      width: 110px;
+      text-align: right;
+    }
+    .item-val {
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 34px;
+      font-weight: 700;
+      color: #b45309;
+      width: 170px;
+      text-align: right;
+    }
+    .total-block {
+      padding: 28px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px dashed #cbc3b5;
+    }
+    .total-label {
+      font-size: 36px;
+      font-weight: 700;
+    }
+    .total-num {
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 46px;
+      font-weight: 800;
+      color: #b91c1c;
+    }
+    .remark-box {
+      padding-top: 28px;
+      font-size: 31px;
+      line-height: 1.55;
+      color: #3f3f46;
+    }
+    .remark-box strong {
+      color: #18181b;
+    }
+    .stamp {
+      position: absolute;
+      right: 54px;
+      bottom: 42px;
+      border: 5px solid #dc2626;
+      color: #dc2626;
+      font-size: 30px;
+      font-weight: 800;
+      padding: 10px 22px;
+      border-radius: 12px;
+      transform: rotate(-11deg);
+      opacity: 0.86;
+      letter-spacing: 2px;
+    }
+    .barcode {
+      margin-top: 34px;
+      height: 54px;
+      width: 72%;
+      background: repeating-linear-gradient(
+        90deg,
+        #1f1e1b 0px, #1f1e1b 4px,
+        transparent 4px, transparent 8px,
+        #1f1e1b 8px, #1f1e1b 10px,
+        transparent 10px, transparent 17px,
+        #1f1e1b 17px, #1f1e1b 23px,
+        transparent 23px, transparent 27px
+      );
+      opacity: 0.85;
+    }
+  </style>
+</head>
+<body>
+  <section class="sheet">
+    <div class="receipt-wrap">
+      <div class="zig-top"></div>
+      <div class="receipt">
+        <div class="brand-row">
+          <div class="brand-tag">NIGHT EMOTION RECEIPT · NO.042</div>
+          <h1 class="receipt-title">今日情绪消耗小票</h1>
+        </div>
+
+        <div class="meta-row">
+          <span>门店: 深夜工位</span>
+          <span>时段: 21:00 - 00:15</span>
+        </div>
+
+        <div class="items">
+          <div class="item-row">
+            <span class="item-name">强撑笑脸接住冷场</span>
+            <span class="item-qty">x3次</span>
+            <span class="item-val">精力 -25</span>
+          </div>
+          <div class="item-row">
+            <span class="item-name">消息打完删掉重改</span>
+            <span class="item-qty">x7轮</span>
+            <span class="item-val">精力 -30</span>
+          </div>
+          <div class="item-row">
+            <span class="item-name">顺手替人擦屁股兜底</span>
+            <span class="item-qty">x2件</span>
+            <span class="item-val">精力 -40</span>
+          </div>
+          <div class="item-row">
+            <span class="item-name">表面说“没关系都行”</span>
+            <span class="item-qty">x1次</span>
+            <span class="item-val">精力 -15</span>
+          </div>
+        </div>
+
+        <div class="total-block">
+          <span class="total-label">合计透支额度</span>
+          <span class="total-num">-110 PTS</span>
+        </div>
+
+        <div class="remark-box">
+          <strong>情绪备注：</strong>明明已经累到不想说话，却还是先把别人的情绪接住。<br />
+          下次再想说“没事我来”，先等十秒再回。
+        </div>
+
+        <div class="barcode"></div>
+        <div class="stamp">高敏兜底型</div>
+      </div>
+      <div class="zig-bottom"></div>
+    </div>
+  </section>
+</body>
+</html>

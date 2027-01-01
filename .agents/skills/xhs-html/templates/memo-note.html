@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>备忘录便利贴拟物模板 - memo-note</title>
+  <style>
+    :root {
+      --bg-outer: #f5efe6;
+      --paper-bg: #fffdf8;
+      --grid-line: rgba(180, 165, 140, 0.18);
+      --text-main: #221f1b;
+      --text-muted: #7b7267;
+      --accent: #d97706;
+      --hl-yellow: rgba(253, 224, 71, 0.55);
+      --hl-mint: rgba(167, 243, 208, 0.65);
+      --border-soft: #e6dccf;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 1080px;
+      background: var(--bg-outer);
+      font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .sheet {
+      width: 1080px;
+      height: 1440px;
+      padding: 56px;
+      background: var(--bg-outer);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .memo-card {
+      flex: 1;
+      background-color: var(--paper-bg);
+      background-image:
+        linear-gradient(var(--grid-line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+      background-size: 40px 40px;
+      border: 2px solid var(--border-soft);
+      border-radius: 36px;
+      box-shadow: 0 18px 42px rgba(60, 45, 25, 0.08);
+      padding: 52px 58px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+    .memo-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 28px;
+      border-bottom: 2px dashed var(--border-soft);
+      margin-bottom: 36px;
+    }
+    .memo-nav {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 30px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+    .memo-date {
+      font-size: 26px;
+      color: var(--text-muted);
+    }
+    .memo-title {
+      font-size: 54px;
+      line-height: 1.32;
+      font-weight: 800;
+      color: var(--text-main);
+      margin-bottom: 22px;
+    }
+    .hl-mark {
+      background: linear-gradient(180deg, transparent 52%, var(--hl-yellow) 52%);
+      padding: 0 6px;
+    }
+    .hl-mint {
+      background: linear-gradient(180deg, transparent 52%, var(--hl-mint) 52%);
+      padding: 0 6px;
+    }
+    .memo-sub {
+      font-size: 32px;
+      line-height: 1.5;
+      color: var(--text-muted);
+      margin-bottom: 42px;
+    }
+    .checklist {
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+      flex: 1;
+    }
+    .check-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 22px;
+      font-size: 36px;
+      line-height: 1.48;
+      color: var(--text-main);
+    }
+    .box {
+      width: 44px;
+      height: 44px;
+      margin-top: 6px;
+      border-radius: 50%;
+      border: 3px solid #c9bfb0;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .box.checked {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+    .check-item.done .item-text {
+      color: #8c8378;
+      text-decoration: line-through;
+      text-decoration-thickness: 2px;
+    }
+    .sticky-note {
+      margin-top: auto;
+      background: #fef3c7;
+      border-left: 10px solid #f59e0b;
+      border-radius: 16px;
+      padding: 28px 34px;
+      transform: rotate(-0.8deg);
+      box-shadow: 0 8px 18px rgba(180, 130, 30, 0.12);
+    }
+    .sticky-label {
+      font-size: 24px;
+      font-weight: 700;
+      color: #b45309;
+      margin-bottom: 8px;
+      letter-spacing: 1px;
+    }
+    .sticky-text {
+      font-size: 34px;
+      line-height: 1.45;
+      color: #451a03;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <section class="sheet">
+    <article class="memo-card">
+      <header class="memo-header">
+        <div class="memo-nav">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+          <span>备忘录</span>
+        </div>
+        <div class="memo-date">2026年12月 · 深夜随手记</div>
+      </header>
+
+      <h1 class="memo-title">
+        为什么每次发完消息<br />
+        <span class="hl-mark">都要先反复撤回重打</span>
+      </h1>
+      <p class="memo-sub">
+        翻了一下最近半年的聊天记录，发现自己习惯性把每句话都修剪成“看起来很懂事”的样子：
+      </p>
+
+      <div class="checklist">
+        <div class="check-item done">
+          <div class="box checked">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+          </div>
+          <div class="item-text">对方半小时没回，先反省是不是自己语气太重</div>
+        </div>
+
+        <div class="check-item done">
+          <div class="box checked">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+          </div>
+          <div class="item-text">明明自己也累到不想说话，还是顺手把气氛圆回来</div>
+        </div>
+
+        <div class="check-item">
+          <div class="box"></div>
+          <div class="item-text">别人一热情就想往后退半步，生怕欠了人情不好还</div>
+        </div>
+
+        <div class="check-item">
+          <div class="box"></div>
+          <div class="item-text">其实不是脾气好，只是<span class="hl-mint">习惯先替别人把退路想好</span></div>
+        </div>
+      </div>
+
+      <aside class="sticky-note">
+        <div class="sticky-label">PINNED · 便利贴批注</div>
+        <div class="sticky-text">
+          你以为你在维持体面，其实只是把所有情绪成本都自己先垫付了。
+        </div>
+      </aside>
+    </article>
+  </section>
+</body>
+</html>
