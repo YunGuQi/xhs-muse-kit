@@ -158,9 +158,14 @@ function resolveRuleVersion(argv = [], content = '') {
     return { ruleVersion: val, source: 'cli' };
   }
   const headLines = String(content || '').split(/\r?\n/).slice(0, 30).join('\n');
-  const m = headLines.match(/(?:^|\n)\s*(?:>\s*)?(?:\*\*)?(?:规则版本|rules)(?:\*\*)?\s*[:=：]\s*(?:\*\*)?\s*(v1|v2)\b/i);
+  const m = headLines.match(/(?:^|\n)[ \t]*(?:>[ \t]*)?(?:\*\*)?(?:规则版本|rules)(?:\*\*)?[ \t]*[:=：][ \t]*(?:\*\*)?[ \t]*([^\s*\r\n]+)/i);
   if (m) {
-    return { ruleVersion: m[1].toLowerCase(), source: 'header' };
+    const rawVal = m[1];
+    const normalized = rawVal.toLowerCase();
+    if (!['v1', 'v2'].includes(normalized)) {
+      throw new Error(`非法文件头规则版本: "${rawVal}"，仅支持 v1 或 v2`);
+    }
+    return { ruleVersion: normalized, source: 'header' };
   }
   return { ruleVersion: 'v1', source: 'default' };
 }

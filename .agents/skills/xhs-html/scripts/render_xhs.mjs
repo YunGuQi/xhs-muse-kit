@@ -336,9 +336,10 @@ async function main() {
         if (m.width !== TARGET_WIDTH) {
           throw new Error(`第 ${m.index} 张 .sheet 宽度 ${m.width}px !== ${TARGET_WIDTH}px`);
         }
-        if (m.height > TARGET_HEIGHT || m.scrollHeight > TARGET_HEIGHT) {
+        if (m.height !== TARGET_HEIGHT || m.scrollHeight !== TARGET_HEIGHT) {
+          const reason = (m.height > TARGET_HEIGHT || m.scrollHeight > TARGET_HEIGHT) ? '高度越界' : '高度不足';
           throw new Error(
-            `第 ${m.index} 张 .sheet 高度越界：rect=${m.height}px, scrollHeight=${m.scrollHeight}px（硬上限 ${TARGET_HEIGHT}px）`
+            `第 ${m.index} 张 .sheet ${reason}：rect=${m.height}px, scrollHeight=${m.scrollHeight}px（严格要求 ${TARGET_HEIGHT}px）`
           );
         }
       }
