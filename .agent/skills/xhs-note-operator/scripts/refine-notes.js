@@ -200,6 +200,144 @@ function resolveLiteralTitleLimit(accountName = '') {
   return { label: name || '未知账号', limit: 0.50, isUnknown: true };
 }
 
+// V2 强载体词与双结果站队句式
+const V2_STRONG_CARRIER_REGEX = /(?:雷达图|图鉴|账单)/;
+const V2_DUAL_RESULT_STANCE_REGEX = /(?:反复横跳|在.{1,10}[和与跟].{1,10}之间(?:横跳|摇摆|纠结)|(?:这题|选完|测完|站队).{0,8}(?:你是|站|选).{1,12}还是.{1,12})/;
+
+// V2 弱信号（须与具体方向/测试修饰词共现，防孤立泛词刷绿）
+const V2_WEAK_SIGNAL_RULES = [
+  {
+    name: '人格',
+    anti: /(?:的人格|人格魅力|人格尊严|人格侮辱|健全人格|多重人格|双重人格|分裂人格)/,
+    match: /(?:(?:边界|讨好|回避|焦虑|高敏|敏感|松弛|内耗|职场|打工|恋爱|情感|情绪|社交|性格|心理|防御|控制|依恋|觉醒|守界|兜底|清醒|玩伴|高冷|脆皮|铁壁|卷王|摸鱼|摆烂|隐形|典型|哪种|什么|哪类|这类|那种|我的|你的|他的|她的)[\u4e00-\u9fa5]{0,2}人格|[\u4e00-\u9fa5]{2,4}型人格)/,
+  },
+  {
+    name: '原型',
+    anti: /(?:产品原型|原型图|原型机|人物原型|故事原型)/,
+    match: /(?:(?:性格|人格|心理|恋爱|情感|情绪|防御|行为|动物|物种|角色|对应|哪种|什么|哪类|这[个种]|那[个种]|核心|底层|隐藏|真实)[\u4e00-\u9fa5]{0,3}原型|原型(?:是|对应|分析|解读|结果|卡|图))/,
+  },
+  {
+    name: '分型',
+    anti: /(?:临床分型|病理分型|基因分型|血型分型)/,
+    match: /(?:(?:性格|人格|情绪|情感|恋爱|依恋|沟通|应对|防御|社交|职场|心理|行为|哪种|什么|几[种个])[\u4e00-\u9fa5]{0,3}分型|分型(?:是|结果|测试|解读|图|对照))/,
+  },
+  {
+    name: '哪一挂',
+    match: /(?:(?:你|我|他|她|这|到底|究竟|属于|算|偏|像|是)[\u4e00-\u9fa5]{0,4}(?:哪一挂|哪挂|那一挂)|(?:哪一挂|那挂)的)/,
+  },
+  {
+    name: '报告',
+    anti: /(?:开会报告|工作报告|周报报告|月度报告|季度报告|年度报告|述职报告|调研报告|体检报告|财务报告|实验报告|实习报告|总结报告|汇报报告|写报告|交报告|改报告|做报告|报告写完)/,
+    match: /(?:(?:测评|测试|自测|性格|人格|情绪|恋爱|匹配|维度|结果|我的|这份|那份)[\u4e00-\u9fa5]{0,2}报告|报告(?:里|中|上)(?:写|说|显示|画|标|最短|最长|最高|最低|那[根条句页段]|第[一二三四五六]|给|把))/,
+  },
+  {
+    name: '维度',
+    match: /(?:(?:亲近感|边界感|安全感|掌控感|松弛感|内耗|情绪|性格|人格|恋爱|依恋|防备|共情|表达|决策|行动|社交|心理|核心|隐藏|雷达|[一二三四五六\d]+个?)[\u4e00-\u9fa5]{0,2}维度|维度(?:得分|分数|数值|拉满|垫底|偏低|偏高|最高|最低|拆解|对比|图))/,
+  },
+  {
+    name: '选项',
+    anti: /(?:设置选项|菜单选项|高级选项|系统选项|没有选项)/,
+    match: /(?:(?:这道题|这题|题目|测试|问卷|第[一二三四五六\d]+题|A|B|C|D|四个|三个|两个|每个|那个|哪个|下面|上面)[\u4e00-\u9fa5]{0,3}选项|选项(?:里|中|太真实|直接|对应|选[ABCD]|站队|暴露|戳中|扎心))/,
+  },
+];
+
+/**
+ * V2 强/弱明牌信号与三无判定（仅基于 封面 + 标题 + 正文，不以 #标签 充数）
+ */
+function classifyCardBrandingSignals({ coverLines = [], title = '', bodyLines = [], meta = '', profile = null, ssotResult = null, resultName = '', play = '' }) {
+  const text = [
+    ...(coverLines || []),
+    String(title || ''),
+    ...(bodyLines || []),
+  ].join('\n');
+
+  const strongSignals = [];
+  const weakSignals = [];
+
+  if (isLiteralTestTitle(text)) {
+    strongSignals.push('尺子A硬测试词');
+  }
+  if (V2_STRONG_CARRIER_REGEX.test(text)) {
+    strongSignals.push('强载体词');
+  }
+  if (V2_DUAL_RESULT_STANCE_REGEX.test(text)) {
+    strongSignals.push('双结果站队句式');
+  }
+
+  // 收集当前测试中文名与真源结果名（含 alias）
+  const nameCandidates = new Set();
+  const addCandidate = (v) => {
+    const clean = String(v || '').replace(/[【】]/g, '').trim();
+    if (clean.length >= 2) nameCandidates.add(clean);
+  };
+  Object.values(SD.TEST_NAME_ALIASES || {}).forEach(addCandidate);
+  if (profile?.test) {
+    addCandidate(profile.test);
+    addCandidate(normalizeTestNameForLookup(profile.test));
+  }
+  const mTest = String(meta || '').match(/(?:^|[｜|])测试=([^｜|`\r\n]+)/);
+  if (mTest) {
+    addCandidate(mTest[1]);
+    addCandidate(normalizeTestNameForLookup(mTest[1]));
+  }
+  const mResult = String(meta || '').match(/(?:^|[｜|])结果=([^｜|`\r\n]+)/);
+  if (mResult) addCandidate(mResult[1]);
+  addCandidate(resultName);
+  if (ssotResult) {
+    addCandidate(ssotResult.name);
+    (ssotResult.aliases || []).forEach(addCandidate);
+  }
+  for (const cand of nameCandidates) {
+    if (text.includes(cand)) {
+      strongSignals.push(`测试/结果锚点(${cand})`);
+      break;
+    }
+  }
+
+  for (const rule of V2_WEAK_SIGNAL_RULES) {
+    const cleanedText = rule.anti
+      ? text.replace(new RegExp(rule.anti.source, 'g'), '')
+      : text;
+    if (rule.match.test(cleanedText)) {
+      weakSignals.push(`弱信号(${rule.name})`);
+    }
+  }
+
+  // 转化轨 3A 图源=02图 豁免（且与登记结果一致）
+  const parsedPlay = play || parseTrackAndPlay(meta).play;
+  const mImgSrc = String(meta || '').match(/(?:^|[｜|])图源=([^｜|`\r\n]+)/);
+  const imgSource = mImgSrc ? mImgSrc[1].trim() : '';
+  let is02ImageExempt = false;
+  if (parsedPlay === '晒单直给' && imgSource === '02图') {
+    const rawTestName = mTest ? mTest[1].trim() : (profile?.test || '');
+    const canonicalTest = normalizeTestNameForLookup(rawTestName);
+    const map02 = SD.QIANFAN_02_DEFAULT_RESULTS || {};
+    const expectedList = canonicalTest ? map02[canonicalTest] : null;
+    const metaResult = mResult ? mResult[1].trim() : String(resultName || '').trim();
+    if (expectedList && expectedList.length > 0 && metaResult) {
+      const cleanMeta = metaResult.replace(/[【】]/g, '').trim();
+      is02ImageExempt = expectedList.some((exp) => {
+        const cleanExp = String(exp).replace(/[【】]/g, '').trim();
+        return cleanExp === cleanMeta || cleanExp.includes(cleanMeta) || cleanMeta.includes(cleanExp);
+      });
+    }
+  }
+
+  const isThreeNo = strongSignals.length === 0 && weakSignals.length === 0 && !is02ImageExempt;
+  let tier = '三无';
+  if (strongSignals.length > 0) tier = '明牌';
+  else if (weakSignals.length > 0) tier = '半明牌';
+  else if (is02ImageExempt) tier = '图源豁免';
+
+  return {
+    tier,
+    isThreeNo,
+    strongSignals,
+    weakSignals,
+    is02ImageExempt,
+  };
+}
+
 const OVERLAP_MULTI_FUNCTION_WORDS = [
   '之后', '之前', '以后', '以前', '其实', '真的', '就是', '不过',
   '这么', '那么', '怎么', '什么', '为什么', '是不是', '有没有',
@@ -1546,6 +1684,23 @@ function checkCard({ bodyLines = [], coverLines = [], title = '', tags = [], met
   const c3a = check3AConsistency({ meta, play: effPlay, profile, resultName: effectiveResultName });
   const taboo = checkTestTabooWords({ coverLines, title, bodyLines, meta, testName: profile?.test || '' });
 
+  // V2 转化轨三无硬门禁（仅基于 封面 + 标题 + 正文，不以 #标签 充数；3A 图源=02图 且结果一致豁免）
+  const brandingIssues = [];
+  const branding = classifyCardBrandingSignals({
+    coverLines,
+    title,
+    bodyLines,
+    meta,
+    profile,
+    ssotResult,
+    resultName: effectiveResultName,
+    play: effPlay,
+  });
+  const isConversionTrack = effTrack === '转化' || ['晒单直给', '答题预览', '轻观点卡', 'Larus海报'].includes(effPlay);
+  if (ruleVersion === 'v2' && isConversionTrack && branding.isThreeNo) {
+    brandingIssues.push(`[V2 转化轨三无违规] 转化轨（打法=${effPlay || '未指定'}）封面/标题/正文均未命中任何强/弱明牌信号，且无 图源=02图 豁免`);
+  }
+
   // 置顶首评专项硬门禁（FULL_VERSION_BAN、伪百分位、硬悟道尾巴、打法3单号售卖）
   const commentIssues = [];
   if (pinnedComment) {
@@ -1581,7 +1736,7 @@ function checkCard({ bodyLines = [], coverLines = [], title = '', tags = [], met
     }
   }
 
-  const hardIssues = [...ct.issues, ...b.issues, ...t.issues, ...ssot.issues, ...c3a.issues, ...commentIssues];
+  const hardIssues = [...ct.issues, ...b.issues, ...t.issues, ...ssot.issues, ...c3a.issues, ...commentIssues, ...brandingIssues];
   const advisories = [...ct.advisories, ...b.advisories, ...c3a.advisories, ...taboo.advisories];
 
   return {
@@ -2042,6 +2197,32 @@ function checkBatchCircuitBreakers(cardList = [], options = {}) {
     }
   }
 
+  // ⑧ V2 拉流轨三无统计与限量 WARN（一般号 <= 2 篇、微光 <= 1 篇，超限列出具体 cardId）
+  const pullThreeNoCardIds = [];
+  const pullThreeNoLimit = /微光/.test(String(accountName || '')) ? 1 : 2;
+  if (ruleVersion === 'v2' && total > 0) {
+    cardList.forEach((c) => {
+      const { track, play } = parseTrackAndPlay(c.meta || '');
+      const isPullTrack = track === '拉流' || ['微切片', '真机截屏'].includes(play);
+      if (!isPullTrack) return;
+      const bSignal = classifyCardBrandingSignals({
+        coverLines: c.coverLines,
+        title: c.title,
+        bodyLines: c.bodyLines,
+        meta: c.meta,
+        ssotResult: c.ssotResult,
+        play,
+      });
+      if (bSignal.isThreeNo) {
+        const mId = String(c.meta || '').match(/(?:^|[｜|])cardId=([^｜|`\r\n]+)/);
+        pullThreeNoCardIds.push(mId ? mId[1].trim() : `卡${c.cardNum}`);
+      }
+    });
+    if (pullThreeNoCardIds.length > pullThreeNoLimit) {
+      styleAdvisories.push(`[WARN 拉流三无超限] 账号“${accountName || '未知账号'}”拉流轨三无共 ${pullThreeNoCardIds.length} 篇（超过上限 ${pullThreeNoLimit} 篇），涉及 cardId: [${pullThreeNoCardIds.join(', ')}]`);
+    }
+  }
+
   // ── 降级参考指标统计（仅看板展示，不阻塞） ──
   const hezheCards = cardList.filter(c => c.bodyLines && c.bodyLines.some(l => l.includes('合着')));
   const cechuHeadCards = cardList.filter(c => c.bodyLines && c.bodyLines.length > 0 && /^测出/.test(c.bodyLines[0].trim()));
@@ -2076,6 +2257,9 @@ function checkBatchCircuitBreakers(cardList = [], options = {}) {
       literalTitleCount,
       directTitleCount,
       titleDistLine,
+      pullThreeNoCount: pullThreeNoCardIds.length,
+      pullThreeNoCardIds,
+      pullThreeNoLimit,
       titleFormulaCount,
       titleStructures: titleStructureMap,
       distinctTitleStructures,
@@ -2869,6 +3053,7 @@ module.exports = {
   resolveLiteralTitleLimit,
   isLiteralTestTitle,
   isDirectTitle,
+  classifyCardBrandingSignals,
   checkTitleCoverOverlap,
   check3AConsistency,
   checkTestTabooWords,
