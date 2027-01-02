@@ -270,15 +270,20 @@ function classifyCardBrandingSignals({ coverLines = [], title = '', bodyLines = 
     const clean = String(v || '').replace(/[【】]/g, '').trim();
     if (clean.length >= 2) nameCandidates.add(clean);
   };
-  Object.values(SD.TEST_NAME_ALIASES || {}).forEach(addCandidate);
   if (profile?.test) {
     addCandidate(profile.test);
     addCandidate(normalizeTestNameForLookup(profile.test));
   }
   const mTest = String(meta || '').match(/(?:^|[｜|])测试=([^｜|`\r\n]+)/);
   if (mTest) {
+    const canonicalMetaTest = normalizeTestNameForLookup(mTest[1]);
     addCandidate(mTest[1]);
-    addCandidate(normalizeTestNameForLookup(mTest[1]));
+    addCandidate(canonicalMetaTest);
+    for (const [aliasKey, canonicalVal] of Object.entries(SD.TEST_NAME_ALIASES || {})) {
+      if (canonicalVal === canonicalMetaTest) {
+        addCandidate(aliasKey);
+      }
+    }
   }
   const mResult = String(meta || '').match(/(?:^|[｜|])结果=([^｜|`\r\n]+)/);
   if (mResult) addCandidate(mResult[1]);
