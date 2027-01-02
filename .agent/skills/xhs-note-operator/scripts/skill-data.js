@@ -584,6 +584,34 @@ const pickResults = (all, { spec, pick, seed }) => {
   throw new Error('必须给 --results（显式清单）或 --pick N（种子抽样）之一');
 };
 
+// 测试专属避讳词与千帆 02_结果报告示例.png 默认代表性结果映射
+const QIANFAN_02_DEFAULT_RESULTS = {
+  '命定恋人': ['炽热破风者', 'ldar'],
+  '大女主觉醒测试': ['内核超稳的满级大女主', '满级大女主', 'r1'],
+  '性格城市匹配': ['广州', 'city_gz'],
+  '恋爱物种领养中心': ['直球粘人精 · 掉毛大胖橘', '掉毛大胖橘', '大胖橘', 'AESI'],
+  '深度情绪内耗': ['人间铁壁', '【人间铁壁】', 'low'],
+  '西游人格生存图鉴': ['猪八戒人格', '猪八戒', '高老庄撤退主理人', 'RDHS'],
+};
+
+const TEST_NAME_ALIASES = {
+  xiyou: '西游人格生存图鉴',
+  '西游': '西游人格生存图鉴',
+  'destiny-lover': '命定恋人',
+  'family-origin': '大女主觉醒测试',
+  city: '性格城市匹配',
+  'city-personality': '性格城市匹配',
+  'love-species': '恋爱物种领养中心',
+  emo: '深度情绪内耗',
+  'emotional-friction': '深度情绪内耗',
+};
+
+const TEST_TABOO_WORDS = {
+  '西游人格生存图鉴': [
+    { word: '内耗', suggest: '折腾 / 心里打架 / 白白消耗' },
+  ],
+};
+
 module.exports = {
   findRoot, profilePath, listTests,
   parseProfile, accentOf,
@@ -592,6 +620,7 @@ module.exports = {
   substPlaceholders, splitTags,
   REDLINE_WORDS, MOOD_TABLE, HOOK, HIGH_CTR_HOOKS, LINE_MAX,
   FULL_VERSION_BAN, PSEUDO_PERCENTILE_REGEX,
+  QIANFAN_02_DEFAULT_RESULTS, TEST_NAME_ALIASES, TEST_TABOO_WORDS,
   ORAL_PERTURBATION_WORDS,
   MEME_RADAR_MAD_LIT, MEME_RADAR_WORKPLACE, MEME_RADAR_DRAMA, MEME_RADAR_LIFE, MEME_RADAR_SLANG,
   SCENE_REALMS, resolveSeed,

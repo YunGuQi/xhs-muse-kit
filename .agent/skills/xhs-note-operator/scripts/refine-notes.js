@@ -166,12 +166,297 @@ function resolveRuleVersion(argv = [], content = '') {
 }
 
 /**
- * 判断标题是否为 V2 直白型标题（含显性测试/品类锚点，或直述痛点/冲突/人群/提问）
+ * 尺子 A：词面直白型测试标题（不单匹配“人格”）
+ */
+function isLiteralTestTitle(title = '') {
+  const t = String(title || '').trim();
+  if (!t) return false;
+  return /(?:测测|自测|测试|测评|图鉴|测了|测出|测完|测一下|测一测)/.test(t);
+}
+
+/**
+ * 尺子 B：广义直白型标题代理（含显性测试/品类锚点，或直述痛点/冲突/人群/提问）
  */
 function isDirectTitle(title = '') {
   const t = String(title || '').trim();
   if (!t) return false;
   return /(测|自测|测试|测评|人格|原型|维度|报告|雷达|图鉴|账单|城市|神明|内耗|讨好|边界|委屈|憋屈|崩溃|破防|焦虑|消耗|职场|同事|老板|领导|父母|伴侣|对象|朋友|闺蜜|原生|打工人|老好人|高敏感|为什么|是不是|到底|哪[种个挂]|怎么总是|越.+越|一.+就|每次|总是|不敢|不会拒绝|装没看见|忍气)/.test(t);
+}
+
+/**
+ * 分账号词面直白标题(A)上限映射（灵光 70% / 安安 50% / 微光 40% / 岛屿 30% / 未知默认 50%）
+ */
+function resolveLiteralTitleLimit(accountName = '') {
+  const name = String(accountName || '').trim();
+  if (/灵光/.test(name)) return { label: '灵光', limit: 0.70, isUnknown: false };
+  if (/安安/.test(name)) return { label: '安安', limit: 0.50, isUnknown: false };
+  if (/微光/.test(name)) return { label: '微光', limit: 0.40, isUnknown: false };
+  if (/岛屿/.test(name)) return { label: '岛屿', limit: 0.30, isUnknown: false };
+  return { label: name || '未知账号', limit: 0.50, isUnknown: true };
+}
+
+const OVERLAP_MULTI_FUNCTION_WORDS = [
+  '之后', '之前', '以后', '以前', '其实', '真的', '就是', '不过',
+  '这么', '那么', '怎么', '什么', '为什么', '是不是', '有没有',
+  '测一下', '测一测', '测完', '测出', '自测', '测测',
+].sort((a, b) => b.length - a.length);
+
+const OVERLAP_SINGLE_FUNCTION_WORDS = new Set([
+  '的', '了', '着', '过', '是', '在', '有', '就', '都', '也', '还', '又',
+  '很', '太', '真', '最', '更', '越', '被', '把', '给', '让', '对', '和',
+  '跟', '与', '或', '而', '但', '却', '只', '才', '之', '后', '前', '中',
+  '里', '上', '下', '我', '你', '他', '她', '它', '们', '这', '那', '哪',
+  '什', '么', '吗', '呢', '吧', '啊', '呀', '哇', '哦', '嗯', '像', '挂', '先',
+]);
+
+const OVERLAP_PUNCT_RE = /[\s，。！？、；：·—…～“”‘’【】,.!?;:"'\[\]()（）\/\\|｜-]/;
+
+function analyzeTextForOverlap(lines = [], whitelistSorted = []) {
+  const validBigrams = new Set();
+  const meaningfulChars = [];
+  for (const rawLine of lines) {
+    const line = String(rawLine || '');
+    if (!line) continue;
+    const isPunct = new Array(line.length).fill(false);
+    const masked = new Array(line.length).fill(false);
+
+    for (let i = 0; i < line.length; i++) {
+      if (OVERLAP_PUNCT_RE.test(line[i])) {
+        isPunct[i] = true;
+        masked[i] = true;
+      }
+    }
+
+    // 最长词优先标记白名单（当前测试名 / 结果名），不跨标点
+    for (const w of whitelistSorted) {
+      if (!w || w.length < 2) continue;
+      let from = 0;
+      while (from <= line.length - w.length) {
+        const idx = line.indexOf(w, from);
+        if (idx < 0) break;
+        let clash = false;
+        for (let k = idx; k < idx + w.length; k++) {
+          if (masked[k]) { clash = true; break; }
+        }
+        if (!clash) {
+          for (let k = idx; k < idx + w.length; k++) masked[k] = true;
+        }
+        from = idx + w.length;
+      }
+    }
+
+    // 最长词优先标记多字虚词
+    for (const fw of OVERLAP_MULTI_FUNCTION_WORDS) {
+      let from = 0;
+      while (from <= line.length - fw.length) {
+        const idx = line.indexOf(fw, from);
+        if (idx < 0) break;
+        let clash = false;
+        for (let k = idx; k < idx + fw.length; k++) {
+          if (masked[k]) { clash = true; break; }
+        }
+        if (!clash) {
+          for (let k = idx; k < idx + fw.length; k++) masked[k] = true;
+        }
+        from = idx + fw.length;
+      }
+    }
+
+    // 标记单字虚词
+    for (let i = 0; i < line.length; i++) {
+      if (!masked[i] && OVERLAP_SINGLE_FUNCTION_WORDS.has(line[i])) {
+        masked[i] = true;
+      }
+    }
+
+    // 先在原文提取连续二字组（bigram），再过滤含标点、虚词或白名单的 bigram
+    for (let i = 0; i < line.length - 1; i++) {
+      if (!isPunct[i] && !isPunct[i + 1] && !masked[i] && !masked[i + 1]) {
+        validBigrams.add(line.slice(i, i + 2));
+      }
+    }
+
+    for (let i = 0; i < line.length; i++) {
+      if (!masked[i]) meaningfulChars.push(line[i]);
+    }
+  }
+  return { validBigrams, meaningfulChars };
+}
+
+/**
+ * 封面 vs 标题复读双条件校验：
+ * 1. 先原文取连续 bigram，再剔除含虚词/白名单的 bigram（严禁先删虚词再拼假 bigram）
+ * 2. 剔除标点、虚词及白名单（最长词优先）后计算标题实义字被封面覆盖比例
+ * 3. 剩余实义字 < 6 且高重合只 WARN；>= 6 时覆盖率 >= 65% 且有效 bigram >= 2 报硬错，50%~65% 给 WARN
+ */
+function checkTitleCoverOverlap({ coverLines = [], title = '', meta = '', testName = '', resultName = '', ssotResult = null }) {
+  const issues = [];
+  const advisories = [];
+  const t = String(title || '').trim();
+  if (!t || !coverLines || coverLines.length === 0) {
+    return { issues, advisories, coverage: 0, hitBigrams: [], meaningfulCount: 0 };
+  }
+
+  const wlSet = new Set();
+  const addWl = (v) => {
+    const clean = String(v || '').replace(/[【】]/g, '').trim();
+    if (clean.length >= 2) wlSet.add(clean);
+  };
+  addWl(testName);
+  addWl(resultName);
+  if (ssotResult) {
+    addWl(ssotResult.name);
+    (ssotResult.aliases || []).forEach(addWl);
+  }
+  if (meta) {
+    const mT = meta.match(/(?:^|[｜|])测试=([^｜|`\r\n]+)/);
+    if (mT) addWl(mT[1]);
+    const mR = meta.match(/(?:^|[｜|])结果=([^｜|`\r\n]+)/);
+    if (mR) addWl(mR[1]);
+  }
+  const whitelistSorted = Array.from(wlSet).sort((a, b) => b.length - a.length);
+
+  const titleInfo = analyzeTextForOverlap([t], whitelistSorted);
+  const coverInfo = analyzeTextForOverlap(coverLines, whitelistSorted);
+  const meaningfulCount = titleInfo.meaningfulChars.length;
+  if (meaningfulCount === 0) {
+    return { issues, advisories, coverage: 0, hitBigrams: [], meaningfulCount: 0 };
+  }
+
+  const coverCharSet = new Set(coverInfo.meaningfulChars);
+  const coveredCount = titleInfo.meaningfulChars.filter((ch) => coverCharSet.has(ch)).length;
+  const coverage = coveredCount / meaningfulCount;
+  const hitBigrams = Array.from(titleInfo.validBigrams).filter((bg) => coverInfo.validBigrams.has(bg));
+  const pct = Math.round(coverage * 100);
+
+  if (meaningfulCount < 6) {
+    if (coverage >= 0.50) {
+      advisories.push(`[WARN 标题与封面重合偏高] 短标题实义字(${meaningfulCount}字<6)与封面覆盖率 ${pct}%（命中 bigram: ${hitBigrams.join(' / ') || '无'}），建议错开表达`);
+    }
+  } else if (coverage >= 0.65 && hitBigrams.length >= 2) {
+    issues.push(`[标题复读封面] 标题与封面同义复读（实义字覆盖率 ${pct}% >= 65%，连续有效 bigram 命中 ${hitBigrams.length} 个: [${hitBigrams.join(', ')}]），必须错开写！`);
+  } else if (coverage >= 0.50) {
+    advisories.push(`[WARN 标题与封面重合偏高] 标题实义字被封面覆盖 ${pct}%（命中 bigram: ${hitBigrams.join(' / ') || '无'}），建议错开表达`);
+  }
+
+  return { issues, advisories, coverage, hitBigrams, meaningfulCount };
+}
+
+function normalizeTestNameForLookup(rawName = '') {
+  const s = String(rawName || '').trim();
+  if (!s) return '';
+  const aliases = SD.TEST_NAME_ALIASES || {};
+  return aliases[s] || aliases[s.toLowerCase()] || s;
+}
+
+/**
+ * 3A 图文一致核对：
+ * - 3A 出现双结果斜杠（`/`）直接报错
+ * - 未标 图源=H5|3C 时若 结果= 与已登记 02 图默认结果不一致报错；未登记测试输出 [WARN 02图结果未登记] 放行
+ */
+function check3AConsistency({ meta = '', play = '', profile = null, resultName = '' }) {
+  const issues = [];
+  const advisories = [];
+  if (play !== '晒单直给') return { issues, advisories };
+
+  const mImgSrc = String(meta || '').match(/(?:^|[｜|])图源=([^｜|`\r\n]+)/);
+  const imgSource = mImgSrc ? mImgSrc[1].trim() : '';
+  const mTest = String(meta || '').match(/(?:^|[｜|])测试=([^｜|`\r\n]+)/);
+  const rawTestName = mTest ? mTest[1].trim() : (profile?.test || '');
+  const canonicalTest = normalizeTestNameForLookup(rawTestName);
+
+  const mResult = String(meta || '').match(/(?:^|[｜|])结果=([^｜|`\r\n]+)/);
+  const metaResult = mResult ? mResult[1].trim() : String(resultName || '').trim();
+
+  if (imgSource !== '3C' && metaResult.includes('/')) {
+    issues.push(`[3A双结果违规] 3A 晒单直给仅对应单张结果图，禁止使用斜杠双结果 "${metaResult}"`);
+    return { issues, advisories };
+  }
+
+  if (imgSource !== 'H5' && imgSource !== '3C') {
+    const map02 = SD.QIANFAN_02_DEFAULT_RESULTS || {};
+    const expectedList = canonicalTest ? map02[canonicalTest] : null;
+    if (!expectedList || expectedList.length === 0) {
+      advisories.push(`[WARN 02图结果未登记] 测试 "${rawTestName || '未指定'}" 尚未在 skill-data.js 登记 02_结果报告示例.png 默认结果，放行但请人工核对图文一致`);
+    } else if (metaResult) {
+      const cleanMeta = metaResult.replace(/[【】]/g, '').trim();
+      const matched = expectedList.some((exp) => {
+        const cleanExp = String(exp).replace(/[【】]/g, '').trim();
+        return cleanExp === cleanMeta || cleanExp.includes(cleanMeta) || cleanMeta.includes(cleanExp);
+      });
+      if (!matched) {
+        issues.push(`[3A图文不一致] 3A 未标 图源=H5|3C 时默认复用 02_结果报告示例.png（已登记结果: ${expectedList[0]}），当前 结果="${metaResult}" 不一致！`);
+      }
+    }
+  }
+
+  return { issues, advisories };
+}
+
+function isAllHitsInsideQuotes(line, word) {
+  const quotePairs = [
+    ['“', '”'],
+    ['‘', '’'],
+    ['"', '"'],
+    ["'", "'"],
+  ];
+  const spans = [];
+  for (const [openQ, closeQ] of quotePairs) {
+    let idx = 0;
+    while (idx < line.length) {
+      const start = line.indexOf(openQ, idx);
+      if (start < 0) break;
+      const end = line.indexOf(closeQ, start + 1);
+      if (end < 0) break;
+      spans.push([start, end]);
+      idx = end + 1;
+    }
+  }
+  if (spans.length === 0) return false;
+  let from = 0;
+  let foundAny = false;
+  while (from <= line.length - word.length) {
+    const pos = line.indexOf(word, from);
+    if (pos < 0) break;
+    foundAny = true;
+    const inside = spans.some(([s, e]) => pos > s && pos + word.length <= e);
+    if (!inside) return false;
+    from = pos + word.length;
+  }
+  return foundAny;
+}
+
+/**
+ * 测试专属避讳词检查（仅查封面/标题/正文，绝不查标签/元数据；引号内降级标注为引用原话提示）
+ */
+function checkTestTabooWords({ coverLines = [], title = '', bodyLines = [], meta = '', testName = '' }) {
+  const advisories = [];
+  const mTest = String(meta || '').match(/(?:^|[｜|])测试=([^｜|`\r\n]+)/);
+  const rawTestName = mTest ? mTest[1].trim() : String(testName || '').trim();
+  const canonicalTest = normalizeTestNameForLookup(rawTestName);
+  if (!canonicalTest) return { advisories };
+
+  const tabooMap = SD.TEST_TABOO_WORDS || {};
+  const rules = tabooMap[canonicalTest];
+  if (!Array.isArray(rules) || rules.length === 0) return { advisories };
+
+  const zones = [
+    ...(coverLines || []).map((l, i) => ({ label: `封面第${i + 1}行`, text: l })),
+    ...(title ? [{ label: '标题', text: title }] : []),
+    ...(bodyLines || []).map((l, i) => ({ label: `正文第${i + 1}行`, text: l })),
+  ];
+
+  for (const { word, suggest } of rules) {
+    for (const z of zones) {
+      if (!z.text || !z.text.includes(word)) continue;
+      if (isAllHitsInsideQuotes(z.text, word)) {
+        advisories.push(`[WARN ${canonicalTest}口音提示] ${z.label}引号内命中避讳词 "${word}"（引用原话提示），建议确认是否保留原声或平替为 ${suggest}`);
+      } else {
+        advisories.push(`[WARN ${canonicalTest}口音提示] ${z.label}命中避讳词 "${word}"，建议平替为 ${suggest}`);
+      }
+    }
+  }
+  return { advisories };
 }
 
 /**
@@ -665,7 +950,7 @@ function checkCardRhythmAndPerturbation(bodyLines) {
 /**
  * 1. 封面与标题硬门禁（总字数<=16、标题<=20、行数2~3黄金法则、严禁单字成行、严禁生硬切词）
  */
-function checkCoverAndTitle({ coverLines = [], title = '', meta = '' }) {
+function checkCoverAndTitle({ coverLines = [], title = '', meta = '', testName = '', resultName = '', ssotResult = null }) {
   const issues = [];
   const advisories = [];
 
@@ -839,6 +1124,11 @@ function checkCoverAndTitle({ coverLines = [], title = '', meta = '' }) {
   if (coverLines.some(l => /低于\d+分|考了\d+分|得分/.test(l))) {
     issues.push(`[封面违规词] 封面严禁出现考试得分词: [${coverLines.join(' / ')}]`);
   }
+
+  // 封面 vs 标题复读双条件校验
+  const overlap = checkTitleCoverOverlap({ coverLines, title, meta, testName, resultName, ssotResult });
+  issues.push(...overlap.issues);
+  advisories.push(...overlap.advisories);
 
   return {
     issues,
@@ -1244,10 +1534,12 @@ function checkCard({ bodyLines = [], coverLines = [], title = '', tags = [], met
   const effTrack = track || parsedTP.track;
   const effPlay = play || parsedTP.play;
 
-  const ct = checkCoverAndTitle({ coverLines, title, meta });
+  const ct = checkCoverAndTitle({ coverLines, title, meta, testName: profile?.test || '', resultName: effectiveResultName, ssotResult });
   const b = checkBody({ bodyLines, coverLines, title, ssotResult, track: effTrack, play: effPlay, ruleVersion, accountTrack });
   const t = checkTags(tags, profile, meta, ssotResult, { ruleVersion, track: effTrack, play: effPlay });
   const ssot = checkRadarAndSSOT({ card: { coverLines, title, bodyLines }, ssotResult, pinnedComment, resultName: effectiveResultName, allResultsCount });
+  const c3a = check3AConsistency({ meta, play: effPlay, profile, resultName: effectiveResultName });
+  const taboo = checkTestTabooWords({ coverLines, title, bodyLines, meta, testName: profile?.test || '' });
 
   // 置顶首评专项硬门禁（FULL_VERSION_BAN、伪百分位、硬悟道尾巴、打法3单号售卖）
   const commentIssues = [];
@@ -1284,8 +1576,8 @@ function checkCard({ bodyLines = [], coverLines = [], title = '', tags = [], met
     }
   }
 
-  const hardIssues = [...ct.issues, ...b.issues, ...t.issues, ...ssot.issues, ...commentIssues];
-  const advisories = [...ct.advisories, ...b.advisories];
+  const hardIssues = [...ct.issues, ...b.issues, ...t.issues, ...ssot.issues, ...c3a.issues, ...commentIssues];
+  const advisories = [...ct.advisories, ...b.advisories, ...c3a.advisories, ...taboo.advisories];
 
   return {
     coverPass: ct.pass,
@@ -1382,7 +1674,7 @@ function classifyEndingType(lastLine, ssotResult = null) {
  * 硬检查 2: 连续 3 篇句式骨架结构模式不完全相同
  */
 function checkBatchCircuitBreakers(cardList = [], options = {}) {
-  const { ruleVersion = 'v1' } = options || {};
+  const { ruleVersion = 'v1', accountName = '' } = options || {};
   const hardIssues = [];
   const styleAdvisories = [];
   const total = cardList ? cardList.length : 0;
@@ -1720,14 +2012,28 @@ function checkBatchCircuitBreakers(cardList = [], options = {}) {
   const maxLastLineQuestion = semiRes.question.maxAllowed;
   const questionPass = semiRes.question.pass;
 
-  // ⑦ V2 标题直白占比门禁（仅 v2 且批次 >= 4 篇生效，要求 >= 50%）
+  // ⑦ V2 标题 A / B 双尺拆解（废除 B < 50% 硬熔断，改为 A 分账号上限 WARN + A=0 WARN + B 代理分布汇报）
+  const literalTitleCount = cardList.filter(c => isLiteralTestTitle(c.title)).length;
   const directTitleCount = cardList.filter(c => isDirectTitle(c.title)).length;
   const minDirectRequired = Math.ceil(total * 0.5);
+  const literalLimitInfo = resolveLiteralTitleLimit(accountName);
+  const literalRatio = total > 0 ? literalTitleCount / total : 0;
+  const directRatio = total > 0 ? directTitleCount / total : 0;
+  const literalPct = Math.round(literalRatio * 100);
+  const directPct = Math.round(directRatio * 100);
+  const titleDistLine = `[标题分布] 词面直白(A): ${literalTitleCount}/${total} (${literalPct}%) | 广义直白(B代理含场景词): ${directTitleCount}/${total} (${directPct}%)`;
   let directTitlePass = true;
-  if (ruleVersion === 'v2' && total >= 4) {
-    if (directTitleCount < minDirectRequired) {
-      directTitlePass = false;
-      hardIssues.push(`[V2 标题直白占比不足] 全批 ${total} 篇中直白型标题仅 ${directTitleCount} 篇 (${Math.round((directTitleCount / total) * 100)}%)，V2 要求 >= 50%（至少 ${minDirectRequired} 篇）！`);
+  if (ruleVersion === 'v2' && total > 0) {
+    styleAdvisories.push(titleDistLine);
+    if (literalTitleCount === 0) {
+      styleAdvisories.push('[WARN 缺乏明牌测试锚点] 全批词面直白标题(A)为 0 篇，建议补充含“测测/自测/测试/图鉴”等明牌锚点的标题');
+    } else if (literalRatio > literalLimitInfo.limit) {
+      const limitPct = Math.round(literalLimitInfo.limit * 100);
+      const unknownNote = literalLimitInfo.isUnknown ? '（未识别账号默认上限 50%）' : '';
+      styleAdvisories.push(`[WARN 词面直白标题(A)超上限] 账号“${literalLimitInfo.label}”词面直白(A)占比 ${literalPct}% > ${limitPct}%${unknownNote}，建议压低明牌测试词密度（不熔断）`);
+    }
+    if (total >= 4 && directTitleCount < minDirectRequired) {
+      styleAdvisories.push(`[WARN 广义直白标题(B代理)偏低] 全批 ${total} 篇中广义直白(B代理)仅 ${directTitleCount} 篇 (${directPct}% < 50%)，建议人工对照领格表复核明牌标注`);
     }
   }
 
@@ -1762,7 +2068,9 @@ function checkBatchCircuitBreakers(cardList = [], options = {}) {
     pass: hardIssues.length === 0,
     stats: {
       totalCards: total,
+      literalTitleCount,
       directTitleCount,
+      titleDistLine,
       titleFormulaCount,
       titleStructures: titleStructureMap,
       distinctTitleStructures,
@@ -1801,7 +2109,8 @@ function checkBatchCircuitBreakers(cardList = [], options = {}) {
         endingType: { distinct: distinctEndingTypes, minRequired: minEndingTypes, maxSingleAllowed: maxSingleEndingAllowed, pass: endingTypePass },
         question: { lastLineCount: lastLineQuestionCount, totalCount: totalQuestionCount, maxAllowed: maxLastLineQuestion, pass: questionPass },
         cover626: { count626, threeLineCount, pass: cover626Pass },
-        directTitle: { count: directTitleCount, total, minRequired: minDirectRequired, ratio: total > 0 ? directTitleCount / total : 0, pass: directTitlePass, enabled: ruleVersion === 'v2' && total >= 4 },
+        literalTitle: { count: literalTitleCount, total, ratio: literalRatio, limit: literalLimitInfo.limit, accountLabel: literalLimitInfo.label, isUnknownAccount: literalLimitInfo.isUnknown },
+        directTitle: { count: directTitleCount, total, minRequired: minDirectRequired, ratio: directRatio, pass: directTitlePass, enabled: ruleVersion === 'v2' && total >= 4 },
       },
     },
   };
@@ -2415,7 +2724,7 @@ function runCli() {
   }
 
   // 批次去同构体检
-  const batchResult = checkBatchCircuitBreakers(validCards, { ruleVersion });
+  const batchResult = checkBatchCircuitBreakers(validCards, { ruleVersion, accountName });
   if (batchResult.hardIssues.length > 0) {
     console.log(`❌ 4. 批次去同构硬门禁违规 (${batchResult.hardIssues.length} 处):`);
     batchResult.hardIssues.forEach(iss => console.log(`   · ${iss}`));
@@ -2473,10 +2782,17 @@ function runCli() {
   if (ruleVersion === 'v2') {
     const dtGate = gates.directTitle || {};
     const dtRatio = Math.round(((s.directTitleCount || 0) / totalC) * 100);
-    const dtThreshold = totalC >= 4 ? `>= 50% (至少${dtGate.minRequired || Math.ceil(totalC * 0.5)}篇)` : '批次>=4篇生效';
-    console.log(` V2 直白型标题占比      | ${s.directTitleCount || 0}/${totalC} 篇 (${dtRatio}%)`.padEnd(34) + `| ${dtThreshold}`.padEnd(25) + `| ${dtGate.pass !== false ? '✅ PASS' : '❌ FAIL'}`);
+    const ltRatio = Math.round(((s.literalTitleCount || 0) / totalC) * 100);
+    const dtThreshold = totalC >= 4 ? `>= 50% (B代理参考)` : '批次>=4篇参考';
+    console.log(` V2 直白型标题占比      | A:${s.literalTitleCount || 0}/${totalC}(${ltRatio}%) B:${s.directTitleCount || 0}/${totalC}(${dtRatio}%)`.padEnd(34) + `| ${dtThreshold}`.padEnd(25) + `| ${dtGate.pass !== false ? '✅ PASS' : '❌ FAIL'}`);
   }
   console.log(`------------------------------------------------------------------------------------------------------`);
+  if (ruleVersion === 'v2' && s.titleDistLine) {
+    console.log(s.titleDistLine);
+  }
+  (batchResult.styleAdvisories || []).filter(a => a.includes('[WARN')).forEach(w => {
+    allAdvisories.push({ card: '全批', text: w });
+  });
 
   // 风格灵感看板（非阻塞建议）
   console.log(`\n💡 写作灵感与网感参考看板 (非阻塞建议，仅供写手参考):`);
@@ -2545,7 +2861,12 @@ module.exports = {
   parseTrackAndPlay,
   resolveRuleVersion,
   resolveAccountTrack,
+  resolveLiteralTitleLimit,
+  isLiteralTestTitle,
   isDirectTitle,
+  checkTitleCoverOverlap,
+  check3AConsistency,
+  checkTestTabooWords,
   detectTripleSelfPity,
   checkImageWords,
   runCli,
