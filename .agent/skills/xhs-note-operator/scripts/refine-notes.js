@@ -241,18 +241,21 @@ const V2_WEAK_SIGNAL_RULES = [
   },
 ];
 
-/**
- * V2 强/弱明牌信号与三无判定（仅基于 封面 + 标题 + 正文，不以 #标签 充数）
- */
-function classifyCardBrandingSignals({ coverLines = [], title = '', bodyLines = [], meta = '', profile = null, ssotResult = null, resultName = '', play = '' }) {
-  const text = [
-    ...(coverLines || []),
-    String(title || ''),
-    ...(bodyLines || []),
-  ].join('\n');
+// V2 双维度对比弱信号词库与程度锚点
+const V2_DIMENSION_WORDS = [
+  '边界感', '亲近感', '安全感', '掌控感', '松弛感',
+  '钝感力', '内耗感', '存在感', '秩序感', '依恋',
+  '主动破局力', '边界调度力', '外显周旋力', '秩序留痕力', '情绪稳态续航', '职场钝感屏蔽',
+];
+const V2_DEGREE_ANCHOR_REGEX = /(?:拉满|垫底|爆表|归零|见底)/;
 
+/**
+ * 在指定文本中检测 V2 强/弱明牌信号
+ */
+function detectBrandingSignalsInText(text = '', nameCandidates = new Set()) {
   const strongSignals = [];
   const weakSignals = [];
+  if (!text) return { strongSignals, weakSignals };
 
   if (isLiteralTestTitle(text)) {
     strongSignals.push('尺子A硬测试词');
@@ -263,6 +266,43 @@ function classifyCardBrandingSignals({ coverLines = [], title = '', bodyLines = 
   if (V2_DUAL_RESULT_STANCE_REGEX.test(text)) {
     strongSignals.push('双结果站队句式');
   }
+
+  for (const cand of nameCandidates) {
+    if (text.includes(cand)) {
+      strongSignals.push(`测试/结果锚点(${cand})`);
+      break;
+    }
+  }
+
+  for (const rule of V2_WEAK_SIGNAL_RULES) {
+    const cleanedText = rule.anti
+      ? text.replace(new RegExp(rule.anti.source, 'g'), '')
+      : text;
+    if (rule.match.test(cleanedText)) {
+      weakSignals.push(`弱信号(${rule.name})`);
+    }
+  }
+
+  // 双维度对比弱信号：维度词任二共现，或单维度词配程度锚点（孤立单句如“边界感很强”不计入）
+  const matchedDims = V2_DIMENSION_WORDS.filter((w) => text.includes(w));
+  if (matchedDims.length >= 2) {
+    weakSignals.push(`弱信号(双维度对比:${matchedDims.slice(0, 2).join('+')})`);
+  } else if (matchedDims.length === 1 && V2_DEGREE_ANCHOR_REGEX.test(text)) {
+    weakSignals.push(`弱信号(单维度程度:${matchedDims[0]})`);
+  }
+
+  return { strongSignals, weakSignals };
+}
+
+/**
+ * V2 强/弱明牌信号与三无判定（主判定仅基于外层曝光区 封面 + 标题，不以 #标签 充数；正文仅返回 hasBodyAnchor 辅助标记）
+ */
+function classifyCardBrandingSignals({ coverLines = [], title = '', bodyLines = [], meta = '', profile = null, ssotResult = null, resultName = '', play = '' }) {
+  const outerText = [
+    ...(coverLines || []),
+    String(title || ''),
+  ].join('\n');
+  const bodyText = (bodyLines || []).join('\n');
 
   // 收集当前测试中文名与真源结果名（含 alias）
   const nameCandidates = new Set();
@@ -292,28 +332,21 @@ function classifyCardBrandingSignals({ coverLines = [], title = '', bodyLines = 
     addCandidate(ssotResult.name);
     (ssotResult.aliases || []).forEach(addCandidate);
   }
-  for (const cand of nameCandidates) {
-    if (text.includes(cand)) {
-      strongSignals.push(`测试/结果锚点(${cand})`);
-      break;
-    }
-  }
 
-  for (const rule of V2_WEAK_SIGNAL_RULES) {
-    const cleanedText = rule.anti
-      ? text.replace(new RegExp(rule.anti.source, 'g'), '')
-      : text;
-    if (rule.match.test(cleanedText)) {
-      weakSignals.push(`弱信号(${rule.name})`);
-    }
-  }
+  // 主判定仅查外层曝光区（封面 + 标题）；正文仅作辅助参考，不拯救外层三无
+  const { strongSignals, weakSignals } = detectBrandingSignalsInText(outerText, nameCandidates);
+  const bodySignals = detectBrandingSignalsInText(bodyText, nameCandidates);
+  const hasBodyAnchor = bodySignals.strongSignals.length > 0 || bodySignals.weakSignals.length > 0;
 
-  // 转化轨 3A 图源=02图 豁免（且与登记结果一致）
+  // 视觉载体配对豁免（须同时满足打法与图源配对且 切片= 非空；微切片写 图源=H5/图鉴 绝不豁免）
   const parsedPlay = play || parseTrackAndPlay(meta).play;
   const mImgSrc = String(meta || '').match(/(?:^|[｜|])图源=([^｜|`\r\n]+)/);
   const imgSource = mImgSrc ? mImgSrc[1].trim() : '';
+  const mSlice = String(meta || '').match(/(?:^|[｜|])切片=([^｜|`\r\n]+)/);
+  const hasSlice = Boolean(mSlice && mSlice[1].trim());
+
   let is02ImageExempt = false;
-  if (parsedPlay === '晒单直给' && imgSource === '02图') {
+  if (hasSlice && parsedPlay === '晒单直给' && imgSource === '02图') {
     const rawTestName = mTest ? mTest[1].trim() : (profile?.test || '');
     const canonicalTest = normalizeTestNameForLookup(rawTestName);
     const map02 = SD.QIANFAN_02_DEFAULT_RESULTS || {};
@@ -327,19 +360,24 @@ function classifyCardBrandingSignals({ coverLines = [], title = '', bodyLines = 
       });
     }
   }
+  const isH5ScreenExempt = hasSlice && parsedPlay === '真机截屏' && imgSource === 'H5';
+  const isGridPreviewExempt = hasSlice && parsedPlay === '答题预览' && imgSource === '图鉴';
+  const isVisualCarrierExempt = is02ImageExempt || isH5ScreenExempt || isGridPreviewExempt;
 
-  const isThreeNo = strongSignals.length === 0 && weakSignals.length === 0 && !is02ImageExempt;
+  const isThreeNo = strongSignals.length === 0 && weakSignals.length === 0 && !isVisualCarrierExempt;
   let tier = '三无';
   if (strongSignals.length > 0) tier = '明牌';
   else if (weakSignals.length > 0) tier = '半明牌';
-  else if (is02ImageExempt) tier = '图源豁免';
+  else if (isVisualCarrierExempt) tier = '图源豁免';
 
   return {
     tier,
     isThreeNo,
     strongSignals,
     weakSignals,
+    hasBodyAnchor,
     is02ImageExempt,
+    isVisualCarrierExempt,
   };
 }
 
@@ -1689,7 +1727,7 @@ function checkCard({ bodyLines = [], coverLines = [], title = '', tags = [], met
   const c3a = check3AConsistency({ meta, play: effPlay, profile, resultName: effectiveResultName });
   const taboo = checkTestTabooWords({ coverLines, title, bodyLines, meta, testName: profile?.test || '' });
 
-  // V2 转化轨三无硬门禁（仅基于 封面 + 标题 + 正文，不以 #标签 充数；3A 图源=02图 且结果一致豁免）
+  // V2 转化轨三无硬门禁（仅基于外层曝光区 封面 + 标题，不以 #标签 充数；正文仅作辅助参考；视觉载体配对且切片非空可豁免）
   const brandingIssues = [];
   const branding = classifyCardBrandingSignals({
     coverLines,
@@ -1703,7 +1741,7 @@ function checkCard({ bodyLines = [], coverLines = [], title = '', tags = [], met
   });
   const isConversionTrack = effTrack === '转化' || ['晒单直给', '答题预览', '轻观点卡', 'Larus海报'].includes(effPlay);
   if (ruleVersion === 'v2' && isConversionTrack && branding.isThreeNo) {
-    brandingIssues.push(`[V2 转化轨三无违规] 转化轨（打法=${effPlay || '未指定'}）封面/标题/正文均未命中任何强/弱明牌信号，且无 图源=02图 豁免`);
+    brandingIssues.push(`[V2 转化轨三无违规] 转化轨（打法=${effPlay || '未指定'}）封面/标题均未命中任何强/弱明牌信号，且无有效视觉载体配对豁免`);
   }
 
   // 置顶首评专项硬门禁（FULL_VERSION_BAN、伪百分位、硬悟道尾巴、打法3单号售卖）
